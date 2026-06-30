@@ -1,5 +1,3 @@
----
-
 # pbft-kafka: Quantum-Resilient Blockchain Model for Telecommunications Infrastructure
 
 `Falcon-PBFT-Kafka` is an NS-3 simulation framework designed to evaluate and benchmark a post-quantum (PQ) resilient blockchain architecture tailored for high-throughput, low-latency telecommunications infrastructure. The model combines a Practical Byzantine Fault Tolerant (PBFT) state machine with a Kafka-based sequencing layer, replacing classical ECDSA signatures with post-quantum **Falcon-512** digital signatures.
