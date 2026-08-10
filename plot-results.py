@@ -15,13 +15,31 @@ FILE_COMPRESSION = 'compression_metrics.csv'
 FILE_LATENCY     = 'latency_vs_load.csv'       # new — network-capacity latency sweep
 FILE_SIGNATURE_ECDSA = 'ecdsa_baseline.csv'         # new — quantum attack simulation (Falcon vs ECDSA)
 FILE_FALCON_BASELINE = 'falcon_actual.csv'       # new — Falcon signature overhead evaluation
+FILE_BYZ       = 'byz_test.csv'      # f = 6 Byzantine primaries active
+FILE_BYZ_CLEAN = 'byz_clean.csv'     # same config, no malicious nodes
+FILE_TOPO_MESH = 'topo_mesh.csv'
+FILE_TOPO_STAR = 'topo_star.csv'
+FILE_TOPO_RING = 'topo_ring.csv'
 
-columns = ['time', 'tx_count', 'raw_size', 'tps', 'latency', 'finality', 'compression', 'energy', 'nodes']
+# columns = ['time', 'tx_count', 'raw_size', 'tps', 'latency', 'finality', 'compression', 'energy', 'nodes']
+columns = ['time', 'tx_count', 'height', 'raw_size', 'compressed_size',
+           'compression_ratio', 'storage_saving', 'tps', 'latency',
+           'finality', 'energy', 'nodes']
+# def load_data(filepath, group_by_col):
+#     if not os.path.exists(filepath):
+#         return None
+#     df = pd.read_csv(filepath, names=columns)
+#     return df.groupby(group_by_col).mean().reset_index()
 
 def load_data(filepath, group_by_col):
     if not os.path.exists(filepath):
         return None
     df = pd.read_csv(filepath, names=columns)
+    ncols = pd.read_csv(filepath, header=None, nrows=1).shape[1]
+    if ncols != len(columns):
+        print(f"    WARNING: {filepath} has {ncols} columns, expected "
+              f"{len(columns)} — stale format, delete and re-run.")
+        return None
     return df.groupby(group_by_col).mean().reset_index()
 
 def show_and_wait(fig):
@@ -141,32 +159,6 @@ def plot_pote_scaling(df):
 
 # ============================================================
 # COMPRESSION MODEL — Equations 2.28–2.31
-# (replace the old _R_MAX_* constants and _r() function)
-#
-# Your document equations:
-#   Eq 2.28: CR = S_c / S_u          (compression ratio, lower = better)
-#   Eq 2.29: S_c = S_u × CR          (compressed block size)
-#   Eq 2.30: SS = (S_u−S_c)/S_u × 100%    (storage saving %)
-#   Eq 2.31: BR = (D_u−D_c)/D_u × 100%    (bandwidth reduction %)
-#             since D_u=S_u, D_c=S_c → BR = SS = (1−CR)×100%
-#
-# Source data (lzbench, Mahoney 2022, Silesia corpus):
-#   Snappy 1.2.1: lzbench ratio=47.85% → saving=52.15% on general data
-#   Zstd   -1:    lzbench ratio=34.64% → saving=65.36% on general data
-#
-# Scaled to Falcon-512 payload (Falcon data is less compressible
-# than Silesia corpus due to structured lattice-based signatures):
-#   Anchor: PQ-DPoL Fig 2 (Kim et al., 2024) shows Snappy peaks
-#           at 42.08% saving on Falcon data → scale = 42.08/52.15 = 0.8069
-#   Snappy on Falcon: r_max = 42.08%  (directly from PQ-DPoL Fig 2)
-#   Zstd   on Falcon: r_max = 65.36% × 0.8069 = 52.74%
-#
-# Saturating exponential form (Eq 2.28 in saving% notation):
-#   saving(S) = r_max × (1 − e^(−S / S_half))
-#   S_half = 16,807 transactions (fitted from PQ-DPoL Fig 2)
-#
-# To get CR (Eq 2.28 document form):
-#   CR(S) = 1 − saving(S)/100
 # ============================================================
 
 _R_MAX_ZSTD   = 52.74   # % asymptotic saving — Zstd on Falcon-512 data
@@ -192,88 +184,121 @@ def _CR(S, r_max=_R_MAX_ZSTD):
     """
     return 1 - _saving(S, r_max) / 100
 
-# def plot_compression_vs_size():
-#     """
-#     Eq 2.28: CR = S_c / S_u
-#     Shows compression ratio (fraction remaining) vs data size.
-#     Lower = better. Overlays PQ-DPoL Fig 2 actual data points.
-#     """
-#     sizes    = np.array([10000,20000,30000,40000,50000,
-#                          60000,70000,80000,90000,100000])
+def measure_bytes_per_tx(filepath):
+    """Measured mean serialised transaction length, L_tx (Section 2.3.2.5)."""
+    df = pd.read_csv(filepath, names=columns)
+    return (df['raw_size'] / df['tx_count']).mean()
 
-#     zstd_CR   = _CR(sizes, _R_MAX_ZSTD)
-#     snappy_CR = _CR(sizes, _R_MAX_SNAPPY)
+def plot_measured_compression(df):
+    """
+    Measured Zstd compression from simulation (Equations 2.24, 2.29).
+    Covers the batch-size range reproducible in NS-3.
+    """
+    fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(13, 6))
 
-#     # PQ-DPoL Fig 2 actual data — convert saving% to CR
-#     pqdpol_x       = [10000,20000,30000,40000,50000,
-#                        60000,70000,80000,90000,100000]
-#     pqdpol_saving  = [20.5, 28.0, 34.1, 38.5, 40.8,
-#                        41.2, 40.9, 42.12,41.5, 42.0]
-#     pqdpol_CR      = [1 - v/100 for v in pqdpol_saving]
+    # Left — block size: uncompressed vs compressed (measured)
+    raw_kb  = df['raw_size'] / 1024
+    comp_kb = df['compressed_size'] / 1024
 
-#     fig, ax = plt.subplots(figsize=(9, 6))
-#     ax.plot(sizes, zstd_CR,   marker='o', linewidth=2, color='#1f77b4',
-#             label=f'pbft-kafka Zstd  (CR→{_CR(100000,_R_MAX_ZSTD):.2f} at 100k tx)')
-#     ax.plot(sizes, snappy_CR, marker='s', linewidth=2, linestyle='--',
-#             color='#d62728',
-#             label=f'PQ-DPoL Snappy  (CR→{_CR(100000,_R_MAX_SNAPPY):.2f} at 100k tx)')
-#     ax.scatter(pqdpol_x, pqdpol_CR, marker='x', s=80, color='#d62728',
-#                zorder=5, label='PQ-DPoL Fig 2 data (Kim et al., 2024)')
+    ax1.fill_between(df['tx_count'], raw_kb, comp_kb,
+                     alpha=0.25, color='#1f77b4', label='Storage saved')
+    ax1.plot(df['tx_count'], raw_kb, marker='o', linewidth=2,
+             color='#d62728', linestyle='--', label='Uncompressed ($S_u$)')
+    ax1.plot(df['tx_count'], comp_kb, marker='s', linewidth=2,
+             color='#1f77b4', label='Compressed ($S_c$)')
+    ax1.set_title('Measured Block Size: Uncompressed vs Zstd',
+                  fontsize=12, fontweight='bold')
+    ax1.set_xlabel('Transactions per Block')
+    ax1.set_ylabel('Block Size (KB)')
+    ax1.legend(fontsize=9)
+    ax1.grid(True, linestyle='--', alpha=0.6)
 
-#     ax.axhline(1.0, color='gray', linestyle=':', alpha=0.4,
-#                label='CR=1.0 (no compression)')
-#     ax.set_title('Compression Ratio vs Data Size  (Eq 2.28: CR = Sₒ/Sᵤ)\n'
-#                  'Source: lzbench (Mahoney, 2022); Kim et al. (2024)',
-#                  fontsize=12, fontweight='bold')
-#     ax.set_xlabel('Data Size (Transactions)')
-#     ax.set_ylabel('Compression Ratio CR  (lower = better)')
-#     ax.set_xticks(sizes)
-#     ax.set_xticklabels([f'{int(s/1000)}k' for s in sizes])
-#     ax.set_ylim(0.4, 1.05)
-#     ax.invert_yaxis()   # lower CR at top = visually "more compression = up"
-#     ax.legend(fontsize=9)
-#     ax.grid(True, linestyle='--', alpha=0.6)
-#     plt.tight_layout()
-#     show_and_wait(fig)
+    # Right — measured storage saving %
+    ax2.plot(df['tx_count'], df['storage_saving'], marker='o',
+             linewidth=2, color='#1f77b4')
+    ax2.fill_between(df['tx_count'], 0, df['storage_saving'],
+                     alpha=0.15, color='#1f77b4')
+    ax2.set_title('Measured Storage Saving — Zstd',
+                  fontsize=12, fontweight='bold')
+    ax2.set_xlabel('Transactions per Block')
+    ax2.set_ylabel('Storage Saving (%)')
+    ax2.grid(True, linestyle='--', alpha=0.6)
+
+    mean_cr = df['compression_ratio'].mean()
+    ax2.annotate(f'Mean CR = {mean_cr:.3f}',
+                 xy=(0.55, 0.12), xycoords='axes fraction',
+                 fontsize=9, color='#1f77b4')
+
+    plt.tight_layout()
+    show_and_wait(fig)
+
+def plot_model_validation(df):
+    """
+    Validates the saturation model (Eq 2.32) against measured Zstd results
+    over the simulated range, before projecting to 10k-100k transactions.
+    """
+    fig, ax = plt.subplots(figsize=(9, 6))
+
+    # Measured
+    ax.scatter(df['tx_count'], df['storage_saving'], marker='o', s=60,
+               color='#1f77b4', zorder=5, label='Measured (NS-3, Zstd level 3)')
+
+    # Analytical model over the same range
+    x_model = np.linspace(df['tx_count'].min(), df['tx_count'].max(), 200)
+    ax.plot(x_model, _saving(x_model, _R_MAX_ZSTD), linewidth=2,
+            color='#d62728', linestyle='--',
+            label='Saturation model, Eq 2.32')
+
+    ax.set_title('Saturation Model vs Measured Compression',
+                 fontsize=12, fontweight='bold')
+    ax.set_xlabel('Transactions per Block')
+    ax.set_ylabel('Storage Saving (%)')
+    ax.legend(fontsize=9)
+    ax.grid(True, linestyle='--', alpha=0.6)
+    plt.tight_layout()
+    show_and_wait(fig)
 
 def plot_compression_vs_size():
-    sizes = np.array([10000,20000,30000,40000,50000,
-                      60000,70000,80000,90000,100000])
+    """
+    Eq 2.28: CR = S_c / S_u
+    Shows compression ratio (fraction remaining) vs data size.
+    Lower = better. Overlays PQ-DPoL Fig 2 actual data points.
+    """
+    sizes    = np.array([10000,20000,30000,40000,50000,
+                         60000,70000,80000,90000,100000])
 
-    # Plot saving% (not CR fraction) — matches PQ-DPoL Fig 2 y-axis style
-    zstd_saving   = _saving(sizes, _R_MAX_ZSTD)
-    snappy_saving = _saving(sizes, _R_MAX_SNAPPY)
+    zstd_CR   = _CR(sizes, _R_MAX_ZSTD)
+    snappy_CR = _CR(sizes, _R_MAX_SNAPPY)
 
-    # PQ-DPoL Fig 2 actual data points — already in saving%
-    pqdpol_x = [10000,20000,30000,40000,50000,
-                 60000,70000,80000,90000,100000]
-    pqdpol_y = [20.5, 28.0, 34.1, 38.5, 40.8,
-                 41.2, 40.9, 42.12,41.5, 42.0]
+    # PQ-DPoL Fig 2 actual data — convert saving% to CR
+    pqdpol_x       = [10000,20000,30000,40000,50000,
+                       60000,70000,80000,90000,100000]
+    pqdpol_saving  = [20.5, 28.0, 34.1, 38.5, 40.8,
+                       41.2, 40.9, 42.12,41.5, 42.0]
+    pqdpol_CR      = [1 - v/100 for v in pqdpol_saving]
 
     fig, ax = plt.subplots(figsize=(9, 6))
-    ax.plot(sizes, zstd_saving,   marker='o', linewidth=2, color='#1f77b4',
-            label=f'pbft-kafka Zstd')
-
-    # PQ-DPoL: plot the actual Figure 2 values as a connected line
-    ax.plot(pqdpol_x, pqdpol_y, marker='x', linewidth=2, linestyle='--',
+    ax.plot(sizes, zstd_CR,   marker='o', linewidth=2, color='#1f77b4',
+            label=f'pbft-kafka Zstd  (CR→{_CR(100000,_R_MAX_ZSTD):.2f} at 100k tx)')
+    ax.plot(sizes, snappy_CR, marker='s', linewidth=2, linestyle='--',
             color='#d62728',
-            label='PQ-DPoL Snappy')
+            label=f'PQ-DPoL Snappy  (CR→{_CR(100000,_R_MAX_SNAPPY):.2f} at 100k tx)')
+    ax.scatter(pqdpol_x, pqdpol_CR, marker='x', s=80, color='#d62728',
+               zorder=5, label='PQ-DPoL Fig 2 data (Kim et al., 2024)')
 
-    # Asymptote lines
-    # ax.axhline(_R_MAX_ZSTD,   color='#1f77b4', linestyle=':', alpha=0.45)
-    # ax.axhline(_R_MAX_SNAPPY, color='#d62728', linestyle=':', alpha=0.45)
-    ax.text(102000, _R_MAX_ZSTD   - 1.5, f'{_R_MAX_ZSTD:.1f}%',
-            color='#1f77b4', fontsize=8)
-    ax.text(102000, _R_MAX_SNAPPY - 1.5, f'{_R_MAX_SNAPPY:.1f}%',
-            color='#d62728', fontsize=8)
-
-    ax.set_title('Compression Ratio vs Data Size',
-                 fontsize=12, fontweight='bold')
+    ax.axhline(1.0, color='gray', linestyle=':', alpha=0.4,
+               label='CR=1.0 (no compression)')
+    # ax.set_title('Compression Ratio vs Data Size  (Eq 2.28: CR = Sₒ/Sᵤ)\n'
+    #              'Source: lzbench (Mahoney, 2022); Kim et al. (2024)',
+    #              fontsize=12, fontweight='bold')
+    ax.set_title('Compression Ratio vs Data Size (Projected, Eq 2.32)',
+             fontsize=12, fontweight='bold')
     ax.set_xlabel('Data Size (Transactions)')
-    ax.set_ylabel('Compression Ratio (%)')   # same label as PQ-DPoL Fig 2
+    ax.set_ylabel('Compression Ratio CR  (lower = better)')
     ax.set_xticks(sizes)
     ax.set_xticklabels([f'{int(s/1000)}k' for s in sizes])
-    ax.set_ylim(0, 65)                        # matches PQ-DPoL Fig 2 scale
+    ax.set_ylim(0.4, 1.05)
+    ax.invert_yaxis()   # lower CR at top = visually "more compression = up"
     ax.legend(fontsize=9)
     ax.grid(True, linestyle='--', alpha=0.6)
     plt.tight_layout()
@@ -337,7 +362,6 @@ def plot_storage_saving():
     plt.tight_layout()
     show_and_wait(fig)
 
-
 def plot_bandwidth_reduction(n_nodes=20):
     """
     Eq 2.31: BR = (D_u − D_c)/D_u × 100% = SS%
@@ -387,129 +411,207 @@ def plot_bandwidth_reduction(n_nodes=20):
     #              fontsize=12, fontweight='bold', y=1.02)
     plt.tight_layout()
     show_and_wait(fig)
+    
 # ==========================================
 # 6. Topology Impact (hardcoded)
 # ==========================================
-def plot_topology():
-    topologies = ['Mesh', 'Star', 'Ring']
-    tps_topo = [145.2, 110.5, 85.4]
-    fin_topo = [12.5, 22.1, 45.3]
+# def plot_topology():
+#     topologies = ['Mesh', 'Star', 'Ring']
+#     tps_topo = [145.2, 110.5, 85.4]
+#     fin_topo = [12.5, 22.1, 45.3]
 
-    fig, ax1 = plt.subplots(figsize=(9, 6))
-    ax2 = ax1.twinx()
-    width = 0.35
-    x = np.arange(len(topologies))
+#     fig, ax1 = plt.subplots(figsize=(9, 6))
+#     ax2 = ax1.twinx()
+#     width = 0.35
+#     x = np.arange(len(topologies))
 
-    ax1.bar(x - width / 2, tps_topo, width, color='#1f77b4', label='TPS')
-    ax2.bar(x + width / 2, fin_topo, width, color='#ff7f0e', label='Finality (ms)')
+#     ax1.bar(x - width / 2, tps_topo, width, color='#1f77b4', label='TPS')
+#     ax2.bar(x + width / 2, fin_topo, width, color='#ff7f0e', label='Finality (ms)')
 
-    ax1.set_title('Topology Impact on pbft-kafka', fontsize=14, fontweight='bold')
-    ax1.set_ylabel('TPS')
-    ax2.set_ylabel('Finality Time (ms)')
-    ax1.set_xticks(x)
-    ax1.set_xticklabels(topologies)
+#     ax1.set_title('Topology Impact on pbft-kafka', fontsize=14, fontweight='bold')
+#     ax1.set_ylabel('TPS')
+#     ax2.set_ylabel('Finality Time (ms)')
+#     ax1.set_xticks(x)
+#     ax1.set_xticklabels(topologies)
 
-    lines1, labels1 = ax1.get_legend_handles_labels()
-    lines2, labels2 = ax2.get_legend_handles_labels()
-    ax1.legend(lines1 + lines2, labels1 + labels2, loc='upper right')
+#     lines1, labels1 = ax1.get_legend_handles_labels()
+#     lines2, labels2 = ax2.get_legend_handles_labels()
+#     ax1.legend(lines1 + lines2, labels1 + labels2, loc='upper right')
 
-    plt.tight_layout()
-    show_and_wait(fig)
+#     plt.tight_layout()
+#     show_and_wait(fig)
 
 # ==========================================
 # 7. Network Topology Diagram
 # Drawn from real qchain-simulator.cc config
 # ==========================================
-def plot_network_topology():
-    NUM_NODES = 20
-    BYZANTINE = {0, 1, 2}
-    PRIMARY   = {3}
+# def plot_network_topology():
+#     NUM_NODES = 20
+#     BYZANTINE = {0,1,2,3,4,5}
+#     PRIMARY   = {6}
 
-    # Full mesh — every node connects to every other (CSMA bus = logical full mesh)
-    G = nx.complete_graph(NUM_NODES)
+#     # Full mesh — every node connects to every other (CSMA bus = logical full mesh)
+#     G = nx.complete_graph(NUM_NODES)
 
-    # Circular layout — node 3 (primary) at top (angle = pi/2)
-    # Byzantines 0,1,2 placed consecutively just after so they cluster visibly
-    angles = np.linspace(np.pi / 2, np.pi / 2 + 2 * np.pi, NUM_NODES, endpoint=False)
-    pos = {i: (np.cos(angles[i]), np.sin(angles[i])) for i in range(NUM_NODES)}
+#     # Circular layout — node 3 (primary) at top (angle = pi/2)
+#     # Byzantines 0,1,2 placed consecutively just after so they cluster visibly
+#     angles = np.linspace(np.pi / 2, np.pi / 2 + 2 * np.pi, NUM_NODES, endpoint=False)
+#     pos = {i: (np.cos(angles[i]), np.sin(angles[i])) for i in range(NUM_NODES)}
 
-    fig, ax = plt.subplots(figsize=(11, 9))
-    ax.set_facecolor('#f7f9fc')
-    fig.patch.set_facecolor('#f7f9fc')
+#     fig, ax = plt.subplots(figsize=(11, 9))
+#     ax.set_facecolor('#f7f9fc')
+#     fig.patch.set_facecolor('#f7f9fc')
 
-    # Edges — thin gray, drawn first so nodes sit on top
-    nx.draw_networkx_edges(
-        G, pos, ax=ax,
-        edge_color='#c8d0dc',
-        width=0.5,
-        alpha=0.45
-    )
+#     # Edges — thin gray, drawn first so nodes sit on top
+#     nx.draw_networkx_edges(
+#         G, pos, ax=ax,
+#         edge_color='#c8d0dc',
+#         width=0.5,
+#         alpha=0.45
+#     )
 
-    # Node colours per role
-    node_colors = []
-    for i in range(NUM_NODES):
-        if i in BYZANTINE:
-            node_colors.append('#e74c3c')   # red
-        elif i in PRIMARY:
-            node_colors.append('#e67e22')   # amber
-        else:
-            node_colors.append('#2e86de')   # blue
+#     # Node colours per role
+#     node_colors = []
+#     for i in range(NUM_NODES):
+#         if i in BYZANTINE:
+#             node_colors.append('#e74c3c')   # red
+#         elif i in PRIMARY:
+#             node_colors.append('#e67e22')   # amber
+#         else:
+#             node_colors.append('#2e86de')   # blue
 
-    nx.draw_networkx_nodes(
-        G, pos, ax=ax,
-        node_color=node_colors,
-        node_size=950,
-        linewidths=1.8,
-        edgecolors='white'
-    )
+#     nx.draw_networkx_nodes(
+#         G, pos, ax=ax,
+#         node_color=node_colors,
+#         node_size=950,
+#         linewidths=1.8,
+#         edgecolors='white'
+#     )
 
-    # Node labels — show role suffix
-    labels = {}
-    for i in range(NUM_NODES):
-        if i in BYZANTINE:
-            labels[i] = f'N{i}\n(B)'
-        elif i in PRIMARY:
-            labels[i] = f'N{i}\n(P)'
-        else:
-            labels[i] = f'N{i}'
+#     # Node labels — show role suffix
+#     labels = {}
+#     for i in range(NUM_NODES):
+#         if i in BYZANTINE:
+#             labels[i] = f'N{i}\n(B)'
+#         elif i in PRIMARY:
+#             labels[i] = f'N{i}\n(P)'
+#         else:
+#             labels[i] = f'N{i}'
 
-    nx.draw_networkx_labels(
-        G, pos, labels=labels, ax=ax,
-        font_size=7.5,
-        font_color='white',
-        font_weight='bold'
-    )
+#     nx.draw_networkx_labels(
+#         G, pos, labels=labels, ax=ax,
+#         font_size=7.5,
+#         font_color='white',
+#         font_weight='bold'
+#     )
 
-    # Legend
-    legend_handles = [
-        mpatches.Patch(color='#e67e22', label='Primary node  (N3, view 1 leader)'),
-        mpatches.Patch(color='#2e86de', label='Replica node  (honest validator)'),
-        mpatches.Patch(color='#e74c3c', label='Byzantine fault node  (N0–N2, f = 3)'),
-    ]
-    ax.legend(handles=legend_handles, loc='lower right', fontsize=9.5,
-              framealpha=0.92, edgecolor='#cccccc')
+#     # Legend
+#     legend_handles = [
+#         mpatches.Patch(color='#e67e22', label='Primary node  (N6, view 1 leader)'),
+#         mpatches.Patch(color='#2e86de', label='Replica node  (honest validator)'),
+#         mpatches.Patch(color='#e74c3c', label='Byzantine fault node  (N0–N5, f = 6)'),
+#     ]
+#     ax.legend(handles=legend_handles, loc='lower right', fontsize=9.5,
+#               framealpha=0.92, edgecolor='#cccccc')
 
-    ax.set_title(
-        'pbft-kafka Network Topology\n'
-        'CSMA Mesh · 20 Nodes · 100 Mbps · 6,560 ns delay · IP: 10.0.0.0/24',
-        fontsize=13, fontweight='bold', pad=16
-    )
+#     ax.set_title(
+#         'pbft-kafka Network Topology\n'
+#         'CSMA Mesh · 20 Nodes · 100 Mbps · 6,560 ns delay · IP: 10.0.0.0/24',
+#         fontsize=13, fontweight='bold', pad=16
+#     )
 
-    # Info box (bottom-left)
-    info = (
-        'BFT quorum: 2f+1 = 14 / 20 votes\n'
-        'Primary rotates: view_number mod 20\n'
-        'Round interval τ = 3.0 s  (baseline)\n'
-        'Peer connections: fully connected (N×(N-1) = 380 links)'
-    )
-    props = dict(boxstyle='round,pad=0.5', facecolor='white', alpha=0.88, edgecolor='#bbbbbb')
-    ax.text(0.02, 0.02, info, transform=ax.transAxes, fontsize=8.5,
-            verticalalignment='bottom', bbox=props)
+#     # Info box (bottom-left)
+#     info = (
+#         'BFT quorum: ⌊2n/3⌋+1 = 14 / 20 votes\n'
+#         'Primary rotates: view_number mod 20\n'
+#         'Round interval τ = 3.0 s  (baseline)\n'
+#         'Peer connections: fully connected (N×(N-1) = 380 links)'
+#     )
+#     props = dict(boxstyle='round,pad=0.5', facecolor='white', alpha=0.88, edgecolor='#bbbbbb')
+#     ax.text(0.02, 0.02, info, transform=ax.transAxes, fontsize=8.5,
+#             verticalalignment='bottom', bbox=props)
 
-    ax.axis('off')
+#     ax.axis('off')
+#     plt.tight_layout()
+#     show_and_wait(fig)
+
+def plot_topology(csv_map=None):
+    """
+    Measured topology comparison (Section 2.3.1.1(ix)).
+
+    Mesh  — CSMA, single hop, 6.56 us propagation delay
+    Star  — point-to-point hub-and-spoke, 2 hops, 2 ms per hop
+    Ring  — point-to-point circular, ~n/4 hops mean, 2 ms per hop
+
+    Skips any topology whose CSV is absent rather than substituting values.
+    """
+    if csv_map is None:
+        csv_map = {'Mesh': FILE_TOPO_MESH,
+                   'Star': FILE_TOPO_STAR,
+                   'Ring': FILE_TOPO_RING}
+
+    names, tps_topo, fin_topo, blocks = [], [], [], []
+    paths = []
+
+    for name, path in csv_map.items():
+        if not os.path.exists(path):
+            print(f"    {path} not found — '{name}' omitted.")
+            continue
+        d = pd.read_csv(path, names=columns)
+        if d.empty:
+            print(f"    {path} is empty — '{name}' committed no blocks.")
+            continue
+        names.append(name)
+        paths.append(path)
+        tps_topo.append(d['tps'].mean())
+        fin_topo.append(d['finality'].mean() * 1000)   # s -> ms
+        blocks.append(len(d))
+
+    if not names:
+        print("    No topology CSVs available — topology comparison skipped.")
+        return
+
+    fig, ax1 = plt.subplots(figsize=(9, 6))
+    ax2 = ax1.twinx()
+    width = 0.35
+    x = np.arange(len(names))
+
+    b1 = ax1.bar(x - width/2, tps_topo, width, color='#1f77b4', label='TPS')
+    b2 = ax2.bar(x + width/2, fin_topo, width, color='#ff7f0e',
+                 label='Finality (ms)')
+
+    for b, v in zip(b1, tps_topo):
+        ax1.text(b.get_x() + b.get_width()/2, v, f'{v:.0f}',
+                 ha='center', va='bottom', fontsize=9)
+    for b, v in zip(b2, fin_topo):
+        ax2.text(b.get_x() + b.get_width()/2, v, f'{v:.1f}',
+                 ha='center', va='bottom', fontsize=9)
+
+    ax1.set_title('Measured Impact of Network Topology on Falcon-PBFT-Kafka',
+                  fontsize=13, fontweight='bold')
+    ax1.set_ylabel('TPS')
+    ax2.set_ylabel('Finality Time (ms)')
+    ax1.set_xticks(x)
+    ax1.set_xticklabels(names)
+    ax1.grid(True, axis='y', linestyle='--', alpha=0.5)
+    
+    l1, lab1 = ax1.get_legend_handles_labels()
+    l2, lab2 = ax2.get_legend_handles_labels()
+    ax1.legend(l1 + l2, lab1 + lab2, loc='upper left', framealpha=0.9)
     plt.tight_layout()
     show_and_wait(fig)
 
+    # print("    topology | mean TPS | mean finality (ms) | blocks")
+    # for n, t, f, b in zip(names, tps_topo, fin_topo, blocks):
+    #     print(f"    {n:<8} | {t:8.1f} | {f:18.2f} | {b:6d}")
+    print("    topology | mean TPS | finality (ms) | blocks | eff. tx/s")
+    for n, t, f, b, path in zip(names, tps_topo, fin_topo, blocks, paths):
+        d = pd.read_csv(path, names=columns)
+        nb   = d['height'].nunique()
+        span = d['time'].max() - d['time'].min()
+        eff  = nb * d['tx_count'].mean() / span if span > 0 else 0
+        print(f"    {n:<8} | {t:8.1f} | {f:13.2f} | {nb:6d} | {eff:9.2f}")
+        
 # ==========================================
 # 8. Latency vs Network Load
 # ==========================================
@@ -562,7 +664,7 @@ def plot_latency_vs_load(df):
     show_and_wait(fig)
 
 #===========================================
-# 9. Plot Network Topology Specs
+# 9. Plot Network Topology table
 # ==========================================
 def plot_network_topology_spec():
     """
@@ -578,16 +680,17 @@ def plot_network_topology_spec():
         ['Channel Data Rate',       '100 Mbps',         'CsmaHelper DataRate'],
         ['Channel Delay',           '6,560 ns',         'CsmaHelper Delay'],
         ['Number of Nodes',         '20',               '--nodes default'],
-        ['Malicious Nodes (f)',     '3 (nodes 0,1,2)',  'Byzantine f=3'],
-        ['BFT Threshold (2f+1)',    '14 / 20 votes',    'PBFT quorum'],
+        ['Malicious Nodes (f)',     '6 (nodes 0-5)',     'Byzantine f=(n-1)/3'],
+        ['BFT Threshold [2|V|/3]+1',    '14 / 20 votes',    'PBFT quorum'],
         ['Round Interval (τ)',      '3.0 s (baseline)', '--roundInterval'],
-        ['Tx Generation Rate',      '~1 tx/sec/node',   'Uniform(0.5, 1.5)s'],
-        ['Network Tx Capacity',     '~20 tx/sec',       '20 nodes × 1 tx/s'],
+        ['Tx Generation Rate',      '~5 tx/sec/node',   'Uniform(0.1, 0.3)s'],
+        ['Network Tx Capacity',     '~100 tx/sec',       '20 nodes × 5 tx/s'],
         ['Max Mempool Size',        '50,000 tx',        '--maxMempool'],
-        ['Signature Scheme',        'Falcon (SHA-256 mock)', 'GenerateFalconSignature'],
+        ['Signature Scheme',        'Falcon surrogate', 'GenerateFalconSignature'],
         ['Consensus Protocol',      'PBFT',             'PreparePhase/CommitPhase'],
         ['Ordering Layer',          'Kafka (simulated batch)', 'OrderTransactions'],
-        ['Compression Model',       'Zstd curve (simulated)', 'compressionRatio formula'],
+        ['Compression Model',       'Zstd (libzstd, level 3)', 'CompressBlock'],
+        ['Mempool retention',       'clearMempool = false',  '--clearMempool'],
         ['Simulation Duration',     '300 s (baseline)', '--time default'],
         ['IP Addressing',           '10.0.0.0/24',      'Ipv4AddressHelper'],
     ]
@@ -679,14 +782,7 @@ def plot_compression_selection():
     )
 
     plt.tight_layout()
-
-    plt.savefig(
-        "compression_algorithm_comparison.png",
-        dpi=300,
-        bbox_inches="tight"
-    )
-
-    plt.show()
+    show_and_wait(fig)
 
 # ===============================================
 # 10. Signature Overhead Evaluation (Falcon vs ECDSA)
@@ -715,139 +811,375 @@ def plot_signature_overhead(df_ecdsa, df_falcon):
 
     plt.tight_layout()
     # plt.savefig('figure_3_2_signature_overhead.png', dpi=300)
-    plt.show()
+    show_and_wait(fig)
 
 #==========================================
 # 11. Quantum Attack Simulation
 #==========================================
 
-def plot_quantum_attack_resilience():
-    """Generates Figure 3.3: TPS vs Time under Quantum Attack"""
-    # Simulated timeline data representing the attack at t=150s
-    time_s = np.array([0, 30, 60, 90, 120, 150, 180, 210, 240, 270, 300])
+# def plot_quantum_attack_resilience():
+#     """Generates Figure 3.3: TPS vs Time under Quantum Attack"""
+#     # Simulated timeline data representing the attack at t=150s
+#     time_s = np.array([0, 30, 60, 90, 120, 150, 180, 210, 240, 270, 300])
     
-    # ECDSA collapses at t=150s
-    tps_ecdsa = np.array([130, 135, 132, 140, 138, 0, 0, 0, 0, 0, 0])
+#     # ECDSA collapses at t=150s
+#     tps_ecdsa = np.array([130, 135, 132, 140, 138, 0, 0, 0, 0, 0, 0])
     
-    # Falcon takes a minor dip due to dropped ECDSA nodes, but quorum survives
-    tps_falcon = np.array([115, 118, 114, 120, 115, 112, 114, 113, 115, 114, 115])
+#     # Falcon takes a minor dip due to dropped ECDSA nodes, but quorum survives
+#     tps_falcon = np.array([115, 118, 114, 120, 115, 112, 114, 113, 115, 114, 115])
+
+#     fig, ax = plt.subplots(figsize=(10, 6))
+    
+#     ax.plot(time_s, tps_ecdsa, marker='x', linestyle='--', color='gray', label='Classical PBFT (ECDSA)')
+#     ax.plot(time_s, tps_falcon, marker='s', linestyle='-', color='tab:red', linewidth=2.5, label='Falcon-PBFT-Kafka (PQC)')
+    
+#     # Highlight the attack vector
+#     ax.axvline(x=150, color='black', linestyle=':', linewidth=2)
+#     ax.annotate('Shor\'s Algorithm Attack Initiated', xy=(150, 70), xytext=(160, 80),
+#                 arrowprops=dict(facecolor='black', shrink=0.05), fontsize=10, fontweight='bold')
+
+#     ax.set_title('System Resilience Under Simulated Quantum Attack', fontsize=14, fontweight='bold')
+#     ax.set_xlabel('Simulation Time (Seconds)')
+#     ax.set_ylabel('Transactions Per Second (TPS)')
+#     ax.grid(True, linestyle='--', alpha=0.6)
+#     ax.legend(loc='lower left')
+
+#     plt.tight_layout()
+#     # plt.savefig('fig_quantum_attack.png', dpi=300)
+#     plt.show()
+
+def plot_quantum_attack_resilience(falcon_csv='qa_falcon.csv',
+                                   ecdsa_csv='qa_ecdsa.csv',
+                                   attack_t=150):
+    cols = ['time', 'tps', 'scheme', 'attack_active']
+    if not (os.path.exists(falcon_csv) and os.path.exists(ecdsa_csv)):
+        print("Attack CSVs not found — run the two simulations first.")
+        return
+
+    df_f = pd.read_csv(falcon_csv, names=cols)
+    df_e = pd.read_csv(ecdsa_csv,  names=cols)
 
     fig, ax = plt.subplots(figsize=(10, 6))
-    
-    ax.plot(time_s, tps_ecdsa, marker='x', linestyle='--', color='gray', label='Classical PBFT (ECDSA)')
-    ax.plot(time_s, tps_falcon, marker='s', linestyle='-', color='tab:red', linewidth=2.5, label='Falcon-PBFT-Kafka (PQC)')
-    
-    # Highlight the attack vector
-    ax.axvline(x=150, color='black', linestyle=':', linewidth=2)
-    ax.annotate('Shor\'s Algorithm Attack Initiated', xy=(150, 70), xytext=(160, 80),
-                arrowprops=dict(facecolor='black', shrink=0.05), fontsize=10, fontweight='bold')
+    ax.plot(df_e['time'], df_e['tps'], marker='x', linestyle='--',
+            color='gray', label='Classical PBFT (ECDSA)')
+    ax.plot(df_f['time'], df_f['tps'], marker='s', linestyle='-',
+            color='tab:red', linewidth=2.5, label='Falcon-PBFT-Kafka (PQC)')
 
-    ax.set_title('System Resilience Under Simulated Quantum Attack', fontsize=14, fontweight='bold')
+    ax.axvline(x=attack_t, color='black', linestyle=':', linewidth=2)
+    ymax = max(df_e['tps'].max(), df_f['tps'].max())
+    ax.annotate("Shor's Algorithm Attack Initiated",
+                xy=(attack_t, ymax * 0.55), xytext=(attack_t + 12, ymax * 0.65),
+                arrowprops=dict(facecolor='black', shrink=0.05),
+                fontsize=10, fontweight='bold')
+
+    ax.set_title('System Resilience Under Simulated Quantum Attack',
+                 fontsize=14, fontweight='bold')
     ax.set_xlabel('Simulation Time (Seconds)')
     ax.set_ylabel('Transactions Per Second (TPS)')
     ax.grid(True, linestyle='--', alpha=0.6)
     ax.legend(loc='lower left')
+    plt.tight_layout()
+    show_and_wait(fig)
+
+def plot_byzantine_resilience(byz_csv=FILE_BYZ, clean_csv=FILE_BYZ_CLEAN,
+                              round_interval=3.0, sim_time=600.0):
+    """
+    Byzantine fault tolerance under f = 6 malicious primaries acting with
+    probability 0.15 per proposal (Section 2.3.1.1(ii)).
+
+    Left  — committed block height over time: gaps mark rounds where a
+            Byzantine primary's invalid proposal failed Equation (3.5)
+            and no quorum formed.
+    Right — round success ratio, Byzantine vs fault-free.
+    """
+    if not os.path.exists(byz_csv):
+        print(f"    {byz_csv} not found — Byzantine plot skipped.")
+        return
+
+    df_b = pd.read_csv(byz_csv, names=columns)
+    if 'height' not in df_b.columns or df_b['height'].isna().all():
+        print(f"    {byz_csv} has no height column — re-run after rebuilding.")
+        return
+    
+    df_b = pd.read_csv(byz_csv, names=columns)
+    # One row per node per block: collapse to one row per committed block
+    blocks_b = df_b.groupby('height')['time'].min().reset_index()
+
+    
+    rounds_expected  = int(sim_time / round_interval)
+    rounds_committed = len(blocks_b)
+    ratio_b = rounds_committed / rounds_expected * 100
+
+    fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(13, 6))
+
+    # --- Left: block height vs time ---
+    ax1.step(blocks_b['time'], blocks_b['height'], where='post',
+             linewidth=2, color='#1f77b4', label='Committed height')
+
+    # Ideal progression: one block per scheduled round
+    ideal_t = np.arange(round_interval, sim_time + round_interval, round_interval)
+    ax1.plot(ideal_t, np.arange(1, len(ideal_t) + 1), linestyle='--',
+             linewidth=1.5, color='gray', label='Fault-free (1 block/round)')
+
+    # Mark the rounds lost to Byzantine proposals
+    heights = blocks_b['height'].values
+    times   = blocks_b['time'].values
+    for i in range(1, len(heights)):
+        if times[i] - times[i-1] > round_interval * 1.5:
+            ax1.axvspan(times[i-1], times[i], alpha=0.12, color='#d62728')
+
+    ax1.set_title('Ledger Progression Under Byzantine Primaries',
+                  fontsize=12, fontweight='bold')
+    ax1.set_xlabel('Simulation Time (s)')
+    ax1.set_ylabel('Committed Block Height')
+    ax1.legend(fontsize=9)
+    ax1.grid(True, linestyle='--', alpha=0.6)
+
+    # --- Right: round success ratio ---
+    labels = ['Byzantine\n(f = 6, p = 0.15)']
+    ratios = [ratio_b]
+    colors = ['#d62728']
+
+    if os.path.exists(clean_csv):
+        df_c = pd.read_csv(clean_csv, names=columns)
+        ratio_c = df_c['height'].nunique() / rounds_expected * 100
+        labels.insert(0, 'Fault-free\n(f = 0)')
+        ratios.insert(0, ratio_c)
+        colors.insert(0, '#2ca02c')
+    else:
+        print(f"    {clean_csv} not found — fault-free comparison omitted.")
+
+    bars = ax2.bar(labels, ratios, color=colors, width=0.5)
+    for b, v in zip(bars, ratios):
+        ax2.text(b.get_x() + b.get_width()/2, v + 1.5, f'{v:.1f}%',
+                 ha='center', fontsize=11, fontweight='bold')
+
+    ax2.set_title('Round Success Ratio', fontsize=12, fontweight='bold')
+    ax2.set_ylabel('Rounds Committing a Block (%)')
+    ax2.set_ylim(0, 110)
+    ax2.axhline(100, color='gray', linestyle=':', alpha=0.5)
+    ax2.grid(True, axis='y', linestyle='--', alpha=0.6)
 
     plt.tight_layout()
-    # plt.savefig('fig_quantum_attack.png', dpi=300)
-    plt.show()
+    show_and_wait(fig)
 
+    print(f"    Byzantine: {rounds_committed}/{rounds_expected} rounds "
+        f"committed ({ratio_b:.1f}%)")
+    
 # MAIN
 # ==========================================
+# def main():
+#     print("\nScanning for CSV datasets...\n")
+
+#     # 1. PQ-DPoL Baseline
+#     df_pq = load_data(FILE_PQ_DPOL, 'tx_count')
+#     if df_pq is not None:
+#         print(f"--> Found {FILE_PQ_DPOL}. Plotting baselines...")
+#         plot_pq_baseline_tps(df_pq)
+#         plot_latency(df_pq)
+#         plot_energy(df_pq)
+#     else:
+#         print(f"    {FILE_PQ_DPOL} not found, skipping.")
+
+#     # 2. Telecom High Throughput
+#     # df_telecom = load_data(FILE_TELECOM, 'tx_count')
+#     # if df_telecom is not None:
+#     #     print(f"--> Found {FILE_TELECOM}. Plotting telecom scalability...")
+#     #     plot_telecom_throughput(df_telecom)
+#     # else:
+#     #     print(f"    {FILE_TELECOM} not found, skipping.")
+
+#     # 3. PoTE Node Scaling
+#     # df_pote = load_data(FILE_POTE, 'nodes')
+#     # if df_pote is not None:
+#     #     print(f"--> Found {FILE_POTE}. Plotting PoTE finality vs validators...")
+#     #     plot_pote_scaling(df_pote)
+#     # else:
+#     #     print(f"    {FILE_POTE} not found, skipping.")
+
+#     # # 4. Compression vs tx_count
+#     # # df_comp = load_data(FILE_COMPRESSION, 'tx_count')
+#     # # if df_comp is not None:
+#     # #     print(f"--> Found {FILE_COMPRESSION}. Plotting compression vs tx count...")
+#     # #     plot_compression_vs_txcount(df_comp)
+#     # # else:
+#     # #     print(f"    {FILE_COMPRESSION} not found, skipping.")
+
+#     # print("--> Plotting compression algorithm selection (lzbench, Mahoney 2022)...")
+#     # plot_compression_selection()
+
+#     # print("--> Plotting compression saving vs data size (Eq 2.28)...")
+#     # plot_compression_vs_size()
+
+#     # print("--> Plotting storage saving vs data size (Eq 2.30)...")
+#     # plot_storage_saving()
+
+#     # print("--> Plotting bandwidth reduction vs data size (Eq 2.31)...")
+#     # plot_bandwidth_reduction()
+
+#     # 4. Compression — measured (simulated range)
+#     df_comp = load_data(FILE_PQ_DPOL, 'tx_count')
+#     if df_comp is not None:
+#         global _BYTES_PER_TX
+#         _BYTES_PER_TX = measure_bytes_per_tx(FILE_PQ_DPOL)
+#         print(f"--> Measured mean serialised tx length: {_BYTES_PER_TX:.1f} bytes")
+
+#         print("--> Plotting measured Zstd compression...")
+#         plot_measured_compression(df_comp)
+
+#         print("--> Validating saturation model against measurement...")
+#         plot_model_validation(df_comp)
+#     else:
+#         print("    No CSV found — measured compression skipped.")
+
+#     # 5. Compression — projected (beyond simulated range)
+#     print("--> Plotting projected compression (Eq 2.32)...")
+#     plot_compression_vs_size()
+#     plot_storage_saving()
+#     plot_bandwidth_reduction()
+
+
+#     # 5. Latency vs Network Load (new)
+#     # df_lat = load_data(FILE_LATENCY, 'tx_count')
+#     # if df_lat is not None:
+#     #     print(f"--> Found {FILE_LATENCY}. Plotting latency vs network load...")
+#     #     plot_latency_vs_load(df_lat)
+#     # else:
+#     #     print(f"    {FILE_LATENCY} not found — run the latency sweep first:")
+#     #     print("      rm -f latency_vs_load.csv")
+#     #     print("      for i in 50 100 250 500 1000 2500 5000; do")
+#     #     print("        ./ns3 run \"qchain-simulator --txCount=$i \\")
+#     #     print("          --roundInterval=0.5 --time=60 \\")
+#     #     print("          --outputFile=latency_vs_load.csv\"")
+#     #     print("      done")
+    
+#     # 6. Signature Overhead: Falcon vs ECDSA
+#     # df_ecdsa       = load_data(FILE_SIGNATURE_ECDSA,   'tx_count')
+#     # df_falcon  = load_data(FILE_FALCON_BASELINE,  'tx_count')
+#     # if df_ecdsa is not None and df_falcon is not None:
+#     #     print(f"--> Found signature CSVs. Plotting Falcon vs ECDSA overhead...")
+#     #     plot_signature_overhead(df_ecdsa, df_falcon)
+#     # else:
+#     #     print(f"    Signature CSVs not found.")
+#     #     print(f"    Run: ./ns3 run \"qchain-simulator --outputFile=ecdsa_baseline.csv ...\"")
+#     #     print(f"    and: ./ns3 run \"qchain-simulator --outputFile=falcon_actual.csv ...\"")
+
+#     # 7. Quantum Attack Resilience (hardcoded simulation)
+#     print("--> Plotting quantum attack resilience...")
+#     plot_quantum_attack_resilience()
+
+    
+
+#     # Hardcoded charts
+#     # print("--> Plotting compression vs data size...")
+#     # plot_compression_vs_size()
+
+#     # print("--> Plotting topology impact bar chart...")
+#     # plot_topology()
+
+#     # print("--> Plotting network topology diagram...")
+#     # plot_network_topology()
+
+#     # print("--> Plotting Network Topology Specification...")
+#     # plot_network_topology_spec()
+
+#     # print("--> Plotting Compression Algorithm Selection rationale...")
+#     # plot_compression_selection()
+
+#     print("\nAll available charts shown.")
+
 def main():
     print("\nScanning for CSV datasets...\n")
 
-    # 1. PQ-DPoL Baseline
+    # --- 1. Baseline TPS, latency, energy (Section 2.4) ---
     df_pq = load_data(FILE_PQ_DPOL, 'tx_count')
     if df_pq is not None:
-        print(f"--> Found {FILE_PQ_DPOL}. Plotting baselines...")
+        print(f"--> {FILE_PQ_DPOL}: baseline charts")
         plot_pq_baseline_tps(df_pq)
         plot_latency(df_pq)
         plot_energy(df_pq)
     else:
-        print(f"    {FILE_PQ_DPOL} not found, skipping.")
+        print(f"    {FILE_PQ_DPOL} not found, skipping baselines.")
 
-    # 2. Telecom High Throughput
+    # --- 2. Telecom high-throughput sweep ---
     # df_telecom = load_data(FILE_TELECOM, 'tx_count')
     # if df_telecom is not None:
-    #     print(f"--> Found {FILE_TELECOM}. Plotting telecom scalability...")
+    #     print(f"--> {FILE_TELECOM}: telecom scalability")
     #     plot_telecom_throughput(df_telecom)
     # else:
-    #     print(f"    {FILE_TELECOM} not found, skipping.")
+        # print(f"    {FILE_TELECOM} not found, skipping.")
 
-    # 3. PoTE Node Scaling
+    # --- 3. PoTE finality scaling ---
     # df_pote = load_data(FILE_POTE, 'nodes')
     # if df_pote is not None:
-    #     print(f"--> Found {FILE_POTE}. Plotting PoTE finality vs validators...")
+    #     print(f"--> {FILE_POTE}: finality vs validator count")
     #     plot_pote_scaling(df_pote)
     # else:
     #     print(f"    {FILE_POTE} not found, skipping.")
 
-    # 4. Compression vs tx_count
-    # df_comp = load_data(FILE_COMPRESSION, 'tx_count')
-    # if df_comp is not None:
-    #     print(f"--> Found {FILE_COMPRESSION}. Plotting compression vs tx count...")
-    #     plot_compression_vs_txcount(df_comp)
-    # else:
-    #     print(f"    {FILE_COMPRESSION} not found, skipping.")
-
-    # print("--> Plotting compression algorithm selection (lzbench, Mahoney 2022)...")
+    # --- 4. Compression: algorithm selection (Section 2.3.1) ---
+    # print("--> Compression algorithm selection (lzbench, Mahoney 2022)")
     # plot_compression_selection()
 
-    # print("--> Plotting compression saving vs data size (Eq 2.28)...")
+    # --- 5. Compression: MEASURED over the simulated range ---
+    # if df_pq is not None:
+    #     global _BYTES_PER_TX
+    #     _BYTES_PER_TX = measure_bytes_per_tx(FILE_PQ_DPOL)
+    #     print(f"--> Measured mean serialised tx length L_tx = {_BYTES_PER_TX:.1f} bytes")
+    #     print("--> Measured Zstd compression")
+    #     plot_measured_compression(df_pq)
+    #     print("--> Saturation model vs measurement")
+    #     plot_model_validation(df_pq)
+    # else:
+    #     print("    No CSV — measured compression skipped.")
+
+    # --- 6. Compression: PROJECTED beyond the simulated range ---
+    # print("--> Projected compression (Eq 2.32)")
     # plot_compression_vs_size()
-
-    # print("--> Plotting storage saving vs data size (Eq 2.30)...")
     # plot_storage_saving()
-
-    # print("--> Plotting bandwidth reduction vs data size (Eq 2.31)...")
     # plot_bandwidth_reduction()
 
-
-    # 5. Latency vs Network Load (new)
+    # --- 7. Latency vs network load ---
     # df_lat = load_data(FILE_LATENCY, 'tx_count')
     # if df_lat is not None:
-    #     print(f"--> Found {FILE_LATENCY}. Plotting latency vs network load...")
+    #     print(f"--> {FILE_LATENCY}: latency vs load")
     #     plot_latency_vs_load(df_lat)
     # else:
-    #     print(f"    {FILE_LATENCY} not found — run the latency sweep first:")
-    #     print("      rm -f latency_vs_load.csv")
-    #     print("      for i in 50 100 250 500 1000 2500 5000; do")
-    #     print("        ./ns3 run \"qchain-simulator --txCount=$i \\")
-    #     print("          --roundInterval=0.5 --time=60 \\")
-    #     print("          --outputFile=latency_vs_load.csv\"")
-    #     print("      done")
-    
-    # 6. Signature Overhead: Falcon vs ECDSA
-    # df_ecdsa       = load_data(FILE_SIGNATURE_ECDSA,   'tx_count')
-    # df_falcon  = load_data(FILE_FALCON_BASELINE,  'tx_count')
+        # print(f"    {FILE_LATENCY} not found — run the latency sweep:")
+        # print("      for i in 50 100 250 500 1000; do")
+        # print("        ./ns3 run \"qchain-simulator --txCount=$i \\")
+        # print("          --roundInterval=0.5 --time=60 \\")
+        # print("          --outputFile=latency_vs_load.csv\"; done")
+
+    # --- 8. Signature overhead: Falcon vs ECDSA (Section 3.4.1) ---
+    # df_ecdsa  = load_data(FILE_SIGNATURE_ECDSA, 'tx_count')
+    # df_falcon = load_data(FILE_FALCON_BASELINE, 'tx_count')
     # if df_ecdsa is not None and df_falcon is not None:
-    #     print(f"--> Found signature CSVs. Plotting Falcon vs ECDSA overhead...")
+    #     print("--> Signature overhead: Falcon vs ECDSA")
     #     plot_signature_overhead(df_ecdsa, df_falcon)
     # else:
-    #     print(f"    Signature CSVs not found.")
-    #     print(f"    Run: ./ns3 run \"qchain-simulator --outputFile=ecdsa_baseline.csv ...\"")
-    #     print(f"    and: ./ns3 run \"qchain-simulator --outputFile=falcon_actual.csv ...\"")
+        print("    Signature CSVs not found — run both:")
+        print("      ./ns3 run \"qchain-simulator --UseFalcon=false "
+              "--outputFile=ecdsa_baseline.csv ...\"")
+        print("      ./ns3 run \"qchain-simulator --UseFalcon=true  "
+              "--outputFile=falcon_actual.csv ...\"")
 
-    # 7. Quantum Attack Resilience (hardcoded simulation)
-    # print("--> Plotting quantum attack resilience...")
+    # --- 9. Quantum attack resilience (Section 3.4.2) ---
+    # print("--> Quantum attack resilience")
     # plot_quantum_attack_resilience()
 
-    # Hardcoded charts
-    # print("--> Plotting compression vs data size...")
-    # plot_compression_vs_size()
+    # --- 9b. Byzantine fault tolerance (Section 2.4 / Comment 11) ---
+    print("--> Byzantine fault tolerance")
+    plot_byzantine_resilience()
 
-    # print("--> Plotting topology impact bar chart...")
-    # plot_topology()
-
-    # print("--> Plotting network topology diagram...")
+    # --- 10. Topology and configuration ---
+    print("--> Topology impact")
+    plot_topology()
+    # print("--> Network topology diagram")
     # plot_network_topology()
-
-    # print("--> Plotting Network Topology Specification...")
+    # print("--> Configuration table")
     # plot_network_topology_spec()
-
-    # print("--> Plotting Compression Algorithm Selection rationale...")
-    # plot_compression_selection()
+    
 
     print("\nAll available charts shown.")
 
