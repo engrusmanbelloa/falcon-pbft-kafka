@@ -1092,14 +1092,14 @@ def main():
     print("\nScanning for CSV datasets...\n")
 
     # --- 1. Baseline TPS, latency, energy (Section 2.4) ---
-    df_pq = load_data(FILE_PQ_DPOL, 'tx_count')
-    if df_pq is not None:
-        print(f"--> {FILE_PQ_DPOL}: baseline charts")
-        plot_pq_baseline_tps(df_pq)
-        plot_latency(df_pq)
-        plot_energy(df_pq)
-    else:
-        print(f"    {FILE_PQ_DPOL} not found, skipping baselines.")
+    # df_pq = load_data(FILE_PQ_DPOL, 'tx_count')
+    # if df_pq is not None:
+    #     print(f"--> {FILE_PQ_DPOL}: baseline charts")
+    #     plot_pq_baseline_tps(df_pq)
+    #     plot_latency(df_pq)
+    #     plot_energy(df_pq)
+    # else:
+    #     print(f"    {FILE_PQ_DPOL} not found, skipping baselines.")
 
     # --- 2. Telecom high-throughput sweep ---
     # df_telecom = load_data(FILE_TELECOM, 'tx_count')
@@ -1110,12 +1110,12 @@ def main():
         # print(f"    {FILE_TELECOM} not found, skipping.")
 
     # --- 3. PoTE finality scaling ---
-    # df_pote = load_data(FILE_POTE, 'nodes')
-    # if df_pote is not None:
-    #     print(f"--> {FILE_POTE}: finality vs validator count")
-    #     plot_pote_scaling(df_pote)
-    # else:
-    #     print(f"    {FILE_POTE} not found, skipping.")
+    df_pote = load_data(FILE_POTE, 'nodes')
+    if df_pote is not None:
+        print(f"--> {FILE_POTE}: finality vs validator count")
+        plot_pote_scaling(df_pote)
+    else:
+        print(f"    {FILE_POTE} not found, skipping.")
 
     # --- 4. Compression: algorithm selection (Section 2.3.1) ---
     # print("--> Compression algorithm selection (lzbench, Mahoney 2022)")
@@ -1145,11 +1145,11 @@ def main():
     #     print(f"--> {FILE_LATENCY}: latency vs load")
     #     plot_latency_vs_load(df_lat)
     # else:
-        # print(f"    {FILE_LATENCY} not found — run the latency sweep:")
-        # print("      for i in 50 100 250 500 1000; do")
-        # print("        ./ns3 run \"qchain-simulator --txCount=$i \\")
-        # print("          --roundInterval=0.5 --time=60 \\")
-        # print("          --outputFile=latency_vs_load.csv\"; done")
+    #     print(f"    {FILE_LATENCY} not found — run the latency sweep:")
+    #     print("      for i in 50 100 250 500 1000; do")
+    #     print("        ./ns3 run \"qchain-simulator --txCount=$i \\")
+    #     print("          --roundInterval=0.5 --time=60 \\")
+    #     print("          --outputFile=latency_vs_load.csv\"; done")
 
     # --- 8. Signature overhead: Falcon vs ECDSA (Section 3.4.1) ---
     # df_ecdsa  = load_data(FILE_SIGNATURE_ECDSA, 'tx_count')
@@ -1158,11 +1158,11 @@ def main():
     #     print("--> Signature overhead: Falcon vs ECDSA")
     #     plot_signature_overhead(df_ecdsa, df_falcon)
     # else:
-        print("    Signature CSVs not found — run both:")
-        print("      ./ns3 run \"qchain-simulator --UseFalcon=false "
-              "--outputFile=ecdsa_baseline.csv ...\"")
-        print("      ./ns3 run \"qchain-simulator --UseFalcon=true  "
-              "--outputFile=falcon_actual.csv ...\"")
+        # print("    Signature CSVs not found — run both:")
+        # print("      ./ns3 run \"qchain-simulator --UseFalcon=false "
+        #       "--outputFile=ecdsa_baseline.csv ...\"")
+        # print("      ./ns3 run \"qchain-simulator --UseFalcon=true  "
+        #       "--outputFile=falcon_actual.csv ...\"")
 
     # --- 9. Quantum attack resilience (Section 3.4.2) ---
     # print("--> Quantum attack resilience")
@@ -1173,8 +1173,8 @@ def main():
     plot_byzantine_resilience()
 
     # --- 10. Topology and configuration ---
-    print("--> Topology impact")
-    plot_topology()
+    # print("--> Topology impact")
+    # plot_topology()
     # print("--> Network topology diagram")
     # plot_network_topology()
     # print("--> Configuration table")
