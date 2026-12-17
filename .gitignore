@@ -50,3 +50,13 @@ vcpkg/
 
 # Ignore local cache used by e.g. clangd
 .cache/
+
+# Q-Chain bulk simulation output (regenerable; keep reports and figures only)
+/thesis-results/**/runs/
+/thesis-results/**/pooled*/
+/thesis-results/**/_test/
+/thesis-results/**/_check/
+/thesis-results/**/check15/
+/eligibility-results/runs/
+/eligibility-results/_debug/
+__pycache__/

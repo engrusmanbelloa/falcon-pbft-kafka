@@ -42,9 +42,30 @@ def load_data(filepath, group_by_col):
         return None
     return df.groupby(group_by_col).mean().reset_index()
 
+# When OUT_DIR is set (by --out-dir), figures are saved there as PNG files
+# named _FIG_NAME instead of being shown interactively.
+OUT_DIR   = None
+_FIG_NAME = None
+
 def show_and_wait(fig):
-    plt.show(block=True)
+    if OUT_DIR:
+        name = _FIG_NAME or (fig.axes[0].get_title() or 'figure')
+        name = ''.join(c if c.isalnum() or c in '-_.' else '_' for c in name)
+        path = os.path.join(OUT_DIR, name + '.png')
+        fig.savefig(path, dpi=200, bbox_inches='tight')
+        print(f"    saved {path}")
+    else:
+        plt.show(block=True)
     plt.close(fig)
+
+def rounds_run(sim_time, round_interval, app_start=1.0):
+    """
+    Number of consensus rounds the simulator actually runs. Apps start at
+    app_start and round r starts at app_start + r * round_interval, for
+    r = 1, 2, ... while that time is < sim_time. For 600 s and tau = 3 s this
+    is 199, not int(600 / 3) = 200.
+    """
+    return int(np.ceil((sim_time - app_start) / round_interval)) - 1
 
 # ==========================================
 # 1. PQ-DPoL Baseline Charts (FILE_PQ_DPOL)
@@ -83,10 +104,13 @@ def plot_latency(df):
 
 def plot_energy(df):
     fig, ax = plt.subplots(figsize=(9, 6))
-    ax.plot(df['tx_count'], df['energy'], marker='d', color='#9467bd', label='Energy per block')
+    # The CSV energy column is in Wh (Eq 3.57: 5 uWh per signature + 1 uWh
+    # per peer); plot it in microwatt-hours so the axis reads 34-114 uWh
+    # instead of 3.4e-05 to 1.14e-04 Wh.
+    ax.plot(df['tx_count'], df['energy'] * 1e6, marker='d', color='#9467bd', label='Energy per block')
     ax.set_title('Energy Consumption vs Tx Count (Nodes=20)', fontsize=14, fontweight='bold')
     ax.set_xlabel('Transaction Count')
-    ax.set_ylabel('Energy (Wh)')
+    ax.set_ylabel(r'Energy ($\mu$Wh)')
     ax.legend()
     ax.grid(True, linestyle='--', alpha=0.6)
     plt.tight_layout()
@@ -120,7 +144,7 @@ def plot_pote_scaling(df):
     ax.plot(pote_nodes, pote_latency, marker='x', linestyle='--',
             label='PoTE', color='#d62728')
 
-    ax.set_title('Finality vs Validators (Tx=1000)', fontsize=14, fontweight='bold')
+    ax.set_title('Finality vs Validators (Tx=15, tau=2.0 s)', fontsize=14, fontweight='bold')
     ax.set_xlabel('Number of Validator Nodes')
     ax.set_ylabel('Finality Time (ms)')
     ax.legend()
@@ -191,7 +215,7 @@ def measure_bytes_per_tx(filepath):
 
 def plot_measured_compression(df):
     """
-    Measured Zstd compression from simulation (Equations 2.24, 2.29).
+    Measured Zstd compression from simulation (Equations 3.34, 3.53).
     Covers the batch-size range reproducible in NS-3.
     """
     fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(13, 6))
@@ -882,16 +906,24 @@ def plot_quantum_attack_resilience(falcon_csv='qa_falcon.csv',
     show_and_wait(fig)
 
 def plot_byzantine_resilience(byz_csv=FILE_BYZ, clean_csv=FILE_BYZ_CLEAN,
-                              round_interval=3.0, sim_time=600.0):
+                              round_interval=3.0, sim_time=600.0, app_start=1.0):
     """
     Byzantine fault tolerance under f = 6 malicious primaries acting with
     probability 0.15 per proposal (Section 2.3.1.1(ii)).
 
     Left  — committed block height over time: gaps mark rounds where a
-            Byzantine primary's invalid proposal failed Equation (3.5)
+            Byzantine primary's invalid proposal failed Equation (3.6)
             and no quorum formed.
     Right — round success ratio, Byzantine vs fault-free.
     """
+    # byz_csv / clean_csv may be one file or a list of per-seed files. The
+    # left panel shows the first file; the right panel the mean (+/- sd).
+    byz_list   = [byz_csv] if isinstance(byz_csv, str) else list(byz_csv)
+    clean_list = [clean_csv] if isinstance(clean_csv, str) else list(clean_csv)
+    if not byz_list:
+        print("    no Byzantine CSVs given — Byzantine plot skipped.")
+        return
+    byz_csv    = byz_list[0]
     if not os.path.exists(byz_csv):
         print(f"    {byz_csv} not found — Byzantine plot skipped.")
         return
@@ -906,9 +938,17 @@ def plot_byzantine_resilience(byz_csv=FILE_BYZ, clean_csv=FILE_BYZ_CLEAN,
     blocks_b = df_b.groupby('height')['time'].min().reset_index()
 
     
-    rounds_expected  = int(sim_time / round_interval)
+    # Denominator = rounds actually run (199 for 600 s, tau = 3 s), not
+    # int(sim_time / round_interval) = 200.
+    rounds_expected  = rounds_run(sim_time, round_interval, app_start)
     rounds_committed = len(blocks_b)
-    ratio_b = rounds_committed / rounds_expected * 100
+
+    def _ratios(files):
+        return [pd.read_csv(f, names=columns)['height'].nunique()
+                / rounds_expected * 100 for f in files if os.path.exists(f)]
+    r_b = _ratios(byz_list)
+    ratio_b = float(np.mean(r_b))
+    sd_b    = float(np.std(r_b, ddof=1)) if len(r_b) > 1 else 0.0
 
     fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(13, 6))
 
@@ -917,7 +957,7 @@ def plot_byzantine_resilience(byz_csv=FILE_BYZ, clean_csv=FILE_BYZ_CLEAN,
              linewidth=2, color='#1f77b4', label='Committed height')
 
     # Ideal progression: one block per scheduled round
-    ideal_t = np.arange(round_interval, sim_time + round_interval, round_interval)
+    ideal_t = app_start + round_interval * np.arange(1, rounds_expected + 1)
     ax1.plot(ideal_t, np.arange(1, len(ideal_t) + 1), linestyle='--',
              linewidth=1.5, color='gray', label='Fault-free (1 block/round)')
 
@@ -938,24 +978,28 @@ def plot_byzantine_resilience(byz_csv=FILE_BYZ, clean_csv=FILE_BYZ_CLEAN,
     # --- Right: round success ratio ---
     labels = ['Byzantine\n(f = 6, p = 0.15)']
     ratios = [ratio_b]
+    sds    = [sd_b]
     colors = ['#d62728']
 
-    if os.path.exists(clean_csv):
-        df_c = pd.read_csv(clean_csv, names=columns)
-        ratio_c = df_c['height'].nunique() / rounds_expected * 100
+    r_c = _ratios(clean_list)
+    if r_c:
         labels.insert(0, 'Fault-free\n(f = 0)')
-        ratios.insert(0, ratio_c)
+        ratios.insert(0, float(np.mean(r_c)))
+        sds.insert(0, float(np.std(r_c, ddof=1)) if len(r_c) > 1 else 0.0)
         colors.insert(0, '#2ca02c')
     else:
         print(f"    {clean_csv} not found — fault-free comparison omitted.")
 
-    bars = ax2.bar(labels, ratios, color=colors, width=0.5)
-    for b, v in zip(bars, ratios):
-        ax2.text(b.get_x() + b.get_width()/2, v + 1.5, f'{v:.1f}%',
+    n_seeds = len(r_b)
+    bars = ax2.bar(labels, ratios, color=colors, width=0.5,
+                   yerr=sds if n_seeds > 1 else None, capsize=6)
+    for b, v, e in zip(bars, ratios, sds):
+        txt = f'{v:.1f}%' if n_seeds == 1 else f'{v:.1f} ± {e:.1f}%'
+        ax2.text(b.get_x() + b.get_width()/2, v + e + 1.5, txt,
                  ha='center', fontsize=11, fontweight='bold')
 
     ax2.set_title('Round Success Ratio', fontsize=12, fontweight='bold')
-    ax2.set_ylabel('Rounds Committing a Block (%)')
+    ax2.set_ylabel(f'Rounds Committing a Block (% of {rounds_expected} rounds run)')
     ax2.set_ylim(0, 110)
     ax2.axhline(100, color='gray', linestyle=':', alpha=0.5)
     ax2.grid(True, axis='y', linestyle='--', alpha=0.6)
@@ -963,8 +1007,8 @@ def plot_byzantine_resilience(byz_csv=FILE_BYZ, clean_csv=FILE_BYZ_CLEAN,
     plt.tight_layout()
     show_and_wait(fig)
 
-    print(f"    Byzantine: {rounds_committed}/{rounds_expected} rounds "
-        f"committed ({ratio_b:.1f}%)")
+    print(f"    Byzantine (first file): {rounds_committed}/{rounds_expected} rounds "
+          f"committed; mean over {n_seeds} file(s): {ratio_b:.1f}% +/- {sd_b:.1f}")
     
 # MAIN
 # ==========================================
@@ -1183,5 +1227,52 @@ def main():
 
     print("\nAll available charts shown.")
 
+def regenerate_all(data_dir, out_dir):
+    """
+    Draw every Chapter 4 figure from re-run data into out_dir (never shown,
+    never overwriting the originals). data_dir is thesis-results/pooled as
+    written by scratch/qchain/analyze_thesis.py: seeds are pooled into one CSV
+    per experiment (figures show the mean over seeds; the tables in
+    THESIS_NUMBERS.md give mean +/- sd), and the Byzantine figure takes the
+    per-seed files.
+    """
+    global OUT_DIR, _FIG_NAME
+    out_dir = os.path.abspath(out_dir)
+    os.makedirs(out_dir, exist_ok=True)
+    OUT_DIR = out_dir
+    os.chdir(data_dir)
+    import glob
+
+    def fig(name, fn, *a, **k):
+        global _FIG_NAME
+        _FIG_NAME = name
+        fn(*a, **k)
+
+    fig('fig_4_1_topology', plot_topology)
+    df_pq = load_data(FILE_PQ_DPOL, 'tx_count')
+    fig('fig_4_2_tps_vs_pqdpol', plot_pq_baseline_tps, df_pq)
+    fig('fig_4_3_latency', plot_latency, df_pq)
+    fig('fig_4_4_energy', plot_energy, df_pq)
+    fig('fig_4_5_finality_vs_validators', plot_pote_scaling, load_data(FILE_POTE, 'nodes'))
+    fig('fig_4_6_signature_overhead', plot_signature_overhead,
+        load_data(FILE_SIGNATURE_ECDSA, 'tx_count'), load_data(FILE_FALCON_BASELINE, 'tx_count'))
+    fig('fig_4_7_compression_projected', plot_compression_vs_size)
+    fig('fig_4_8_storage_projected', plot_storage_saving)
+    fig('fig_4_9_bandwidth_projected', plot_bandwidth_reduction)
+    fig('fig_4_10_byzantine', plot_byzantine_resilience,
+        sorted(glob.glob('byz/tamper_off_s*.csv'), key=lambda p: int(p.split('_s')[-1][:-4])),
+        sorted(glob.glob('byz/clean_s*.csv'), key=lambda p: int(p.split('_s')[-1][:-4])))
+    fig('fig_4_11_quantum_attack', plot_quantum_attack_resilience)
+    df_lat = load_data(FILE_LATENCY, 'tx_count')
+    if df_lat is not None and len(df_lat):
+        fig('fig_latency_vs_load', plot_latency_vs_load, df_lat)
+    _FIG_NAME = None
+
 if __name__ == '__main__':
+    import sys
+    if '--data-dir' in sys.argv:
+        a = sys.argv
+        regenerate_all(a[a.index('--data-dir') + 1],
+                       a[a.index('--out-dir') + 1] if '--out-dir' in a else 'figures_new')
+        sys.exit(0)
     main()
