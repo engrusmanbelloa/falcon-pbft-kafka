@@ -4,7 +4,7 @@
 Same tables as analyze_thesis.py, computed in one of two finality anchors:
   ANCHOR=receipt   finality / TPS / latency as logged (t3 = this node's receipt
                    of the Pre-Prepare)  - columns 9, 7, 8
-  ANCHOR=proposal  proposal-anchored (t3 = primary's proposal time, Eq 3.49) -
+  ANCHOR=proposal  proposal-anchored (t3 = primary's proposal time, Eq 3.57) -
                    columns 12 (finality_prop), 13 (tps_prop), 14 (latency_prop)
 merge_round4.py then merges the two outputs cell by cell.
 
@@ -334,9 +334,9 @@ row("ECDSA committed tx/s before attack", 4.61, per_run('quantum', 'falcon_false
 row("ECDSA committed tx/s after attack", 0.0, per_run('quantum', 'falcon_false', lambda d: qa(d, False)))
 row("Falcon committed tx/s before attack", 4.61, per_run('quantum', 'falcon_true', lambda d: qa(d, True)))
 row("Falcon committed tx/s after attack (Table 4.6: 4.70)", 4.70, per_run('quantum', 'falcon_true', lambda d: qa(d, False)))
-row("Falcon per-block TPS (Eq. 3.48) before attack", None, per_run('quantum', 'falcon_true', lambda d: blk_tps(d, True)), ".1f")
-row("Falcon per-block TPS (Eq. 3.48) after attack", 745.9, per_run('quantum', 'falcon_true', lambda d: blk_tps(d, False)), ".1f")
-row("ECDSA per-block TPS (Eq. 3.48) before attack", 1054.4, per_run('quantum', 'falcon_false', lambda d: blk_tps(d, True)), ".1f")
+row("Falcon per-block TPS (Eq. 3.56) before attack", None, per_run('quantum', 'falcon_true', lambda d: blk_tps(d, True)), ".1f")
+row("Falcon per-block TPS (Eq. 3.56) after attack", 745.9, per_run('quantum', 'falcon_true', lambda d: blk_tps(d, False)), ".1f")
+row("ECDSA per-block TPS (Eq. 3.56) before attack", 1054.4, per_run('quantum', 'falcon_false', lambda d: blk_tps(d, True)), ".1f")
 row("ECDSA blocks committed after attack", 0.0, per_run('quantum', 'falcon_false', lambda d: len({int(x['height']) for x in rows(f'{d}/blocks.csv') if x['time'] >= 150})), ".1f", ".0f")
 for fal, name in [('true', 'qa_falcon.csv'), ('false', 'qa_ecdsa.csv')]:
     acc = defaultdict(list)

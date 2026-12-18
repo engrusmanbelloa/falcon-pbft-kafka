@@ -302,9 +302,9 @@ row("ECDSA committed tx/s before attack (thesis: 130-140)", 135.0, per_run('quan
 row("ECDSA committed tx/s after attack (thesis: 0)", 0.0, per_run('quantum', 'falcon_false', lambda d: qa(d, False)))
 row("Falcon committed tx/s before attack (thesis: ~115)", 115.0, per_run('quantum', 'falcon_true', lambda d: qa(d, True)))
 row("Falcon committed tx/s after attack (thesis: 110-115; Table 4.6: 114.5)", 114.5, per_run('quantum', 'falcon_true', lambda d: qa(d, False)))
-row("For reference: Falcon per-block TPS (Eq. 3.48) before attack", None, per_run('quantum', 'falcon_true', lambda d: blk_tps(d, True)), ".1f")
-row("For reference: Falcon per-block TPS (Eq. 3.48) after attack", None, per_run('quantum', 'falcon_true', lambda d: blk_tps(d, False)), ".1f")
-row("For reference: ECDSA per-block TPS (Eq. 3.48) before attack", None, per_run('quantum', 'falcon_false', lambda d: blk_tps(d, True)), ".1f")
+row("For reference: Falcon per-block TPS (Eq. 3.56) before attack", None, per_run('quantum', 'falcon_true', lambda d: blk_tps(d, True)), ".1f")
+row("For reference: Falcon per-block TPS (Eq. 3.56) after attack", None, per_run('quantum', 'falcon_true', lambda d: blk_tps(d, False)), ".1f")
+row("For reference: ECDSA per-block TPS (Eq. 3.56) before attack", None, per_run('quantum', 'falcon_false', lambda d: blk_tps(d, True)), ".1f")
 row("ECDSA blocks committed after attack", 0.0, per_run('quantum', 'falcon_false', lambda d: len({int(x['height']) for x in rows(f'{d}/blocks.csv') if x['time'] >= 150})), ".1f", ".0f")
 for fal, name in [('true', 'qa_falcon.csv'), ('false', 'qa_ecdsa.csv')]:
     acc = defaultdict(list)

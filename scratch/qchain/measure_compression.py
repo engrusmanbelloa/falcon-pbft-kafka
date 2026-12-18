@@ -2,7 +2,7 @@
 """
 Measure real Zstd (level 3) and Snappy compression on serialised Q-Chain
 blocks of 10k..100k transactions, in three signature encodings, next to the
-Eq 3.56 projection saving(S) = 52.74 * (1 - exp(-S / 16807)).
+Eq 3.64 projection saving(S) = 52.74 * (1 - exp(-S / 16807)).
 
 Block layout reproduces Block::Serialize / Transaction::Serialize in
 qchain-node.cc exactly:

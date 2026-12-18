@@ -1,6 +1,6 @@
 # Eligibility-filtered primary selection: what changed and why (revision 2)
 
-This covers thesis Section 3.4.1.6 (Equations 3.24 to 3.29, with Eq. 3.28 revised),
+This covers thesis Section 3.4.1.6 (Equations 3.25 to 3.33, with Eq. 3.32 revised),
 plus three simulator bug fixes and two new attacker modes. The results are in
 `eligibility-results/RESULTS.md`.
 
@@ -20,7 +20,7 @@ byte-identical in both modes on all 10 seeds (check (a)).
    in 600 s.
 2. **Choosing the primary.** `m_viewNumber` is incremented (Eq. 3.8). Then
    `SelectPrimary` picks the primary: `r mod 20` (Eq. 3.9), or `E[r mod |E|]` with
-   eligibility on (Eq. 3.24).
+   eligibility on (Eq. 3.28).
 3. **Proposal.** The primary orders 15 transactions, waits the signing delay
    (15 x 0.2 ms), and broadcasts a Pre-Prepare.
 4. **Replica checks**, in this order:
@@ -37,13 +37,13 @@ byte-identical in both modes on all 10 seeds (check (a)).
 
 | Flag | Attribute | Default | Meaning |
 |---|---|---|---|
-| `--eligibility` | `Eligibility` | false | Use Eq. 3.24 instead of Eq. 3.9 |
+| `--eligibility` | `Eligibility` | false | Use Eq. 3.28 instead of Eq. 3.9 |
 | `--W` | `EligW` | 50 | Sliding window, in rounds |
-| `--theta` | `EligTheta` | 0.5 | Flag threshold (Eq. 3.27) |
-| `--w1` `--w2` `--w3` | `EligW1..3` | 1, 3, 1 | Weights of I, C, M (Eq. 3.26) |
-| `--K` | `EligK` | 50 | Exclusion length in rounds (Eq. 3.24b) |
-| `--Lmin` | `EligLmin` | 0.6 | Minimum success ratio (Eq. 3.29) |
-| `--alpha` | `EligAlpha` | 0.5 | Proposal deadline factor (Eq. 3.25) |
+| `--theta` | `EligTheta` | 0.5 | Flag threshold (Eq. 3.31) |
+| `--w1` `--w2` `--w3` | `EligW1..3` | 1, 3, 1 | Weights of I, C, M (Eq. 3.30) |
+| `--K` | `EligK` | 50 | Exclusion length in rounds (Eq. 3.26) |
+| `--Lmin` | `EligLmin` | 0.6 | Minimum success ratio (Eq. 3.33) |
+| `--alpha` | `EligAlpha` | 0.5 | Proposal deadline factor (Eq. 3.29) |
 | `--byzMode` | `ByzantineMode` | tamper | `tamper`, `withhold` or `equivocate` |
 | `--roundLog` | `RoundLogFile` | "" | Per-round CSV (written by node 19) |
 | `--hashLog` | `HashLogFile` | "" | Per-node, per-round hash of E(r) |
@@ -154,12 +154,12 @@ This is how forks were measured. The per-block CSV cannot show a fork: it still 
 CloseRound()                      record round r-1
 m_viewNumber++                    Eq. 3.8
 ComputeEligibleSet(r)             E(r) uses rounds <= r-1 only
-SelectPrimary()                   Eq. 3.9 or Eq. 3.24
+SelectPrimary()                   Eq. 3.9 or Eq. 3.28
 OpenRound()                       t_start(r); clear this round's observations
 CheckEligibleSetAgreement(r)      requirement 8
 ```
 
-### `ProcessMessage`, `MSG_PRE_PREPARE` (I(v) and the deadline, Eq. 3.25)
+### `ProcessMessage`, `MSG_PRE_PREPARE` (I(v) and the deadline, Eq. 3.29)
 After the scheduled-primary check:
 - If the signature is invalid, set `m_curInvalid`. This is **I(v)**, charged to the
   scheduled primary. No sender ID is needed, because the schedule says who the primary
@@ -202,14 +202,14 @@ After the scheduled-primary check:
 
   Section 5, point 1 explains why certificates are used.
 
-### `CloseRound` (window, M, and flagging under Eq. 3.27)
+### `CloseRound` (window, M, and flagging under Eq. 3.31)
 - **M(v)** = no invalid proposal and no valid proposal by T_deadline. The two are
   disjoint, so each fault is counted once.
 - **committed** (used for L) = Commit certificate seen. **appended** = this node's
   chain grew; it is used only for the log.
 - The record is pushed into the window, and the oldest is dropped once the window
   holds more than W.
-- **Eq. 3.27**: every v with F(v) > theta is flagged in this round, stored in
+- **Eq. 3.31**: every v with F(v) > theta is flagged in this round, stored in
   `m_lastFlagged[v]`.
 - **Per-round CSV** (written by node 19):
   - the requested columns: `round, primary, E_size, excluded, committed, finality_ms,
@@ -217,19 +217,19 @@ After the scheduled-primary check:
   - diagnostic columns: `invalid_proposal, commit_cert, missed_proposal,
     conflicting_voters`.
 
-### `FaultScore` (Eq. 3.26)
+### `FaultScore` (Eq. 3.30)
 `F(v) = w1*I(v) + w2*C(v) + w3*M(v)` over the window. I and M count rounds in which v
 was the scheduled primary. C counts conflicting votes cast by v.
 
-### `SuccessRatio` (Eq. 3.29)
+### `SuccessRatio` (Eq. 3.33)
 L(v) = rounds as primary with a Commit certificate, divided by rounds as primary, in
 the window. L(v) = 1 if v was not primary in the window.
 
-### `ComputeEligibleSet` (Eqs. 3.24b and 3.28)
+### `ComputeEligibleSet` (Eqs. 3.26 and 3.32)
 - **Off**: E(r) = N.
-- **Candidates (Eq. 3.24b)**: v is a candidate if it was flagged in [r-K, r-1]
+- **Candidates (Eq. 3.26)**: v is a candidate if it was flagged in [r-K, r-1]
   (tested as `lastFlagged + K >= r`) or if L(v) < Lmin.
-- **Revised Eq. 3.28**: at most f = floor((|N|-1)/3) = 6 nodes are excluded.
+- **Revised Eq. 3.32**: at most f = floor((|N|-1)/3) = 6 nodes are excluded.
 - **Too many candidates**: the highest F is excluded first, ties going to the lower
   id.
 
@@ -239,7 +239,7 @@ for safety, because the quorum is still over **all** of N: E(r) decides only who
 propose, never who votes. Excluding at most f nodes keeps at least one honest node in
 E(r) whenever at most f are Byzantine.
 
-### `SelectPrimary` (Eq. 3.24)
+### `SelectPrimary` (Eq. 3.28)
 E holds the eligible ids in ascending order. A node's position in that vector is k_i,
 the number of eligible nodes with a smaller id. So the primary is `E[r mod |E(r)|]`.
 When E = N this is Eq. 3.9 exactly.
@@ -265,13 +265,13 @@ final runs, Byzantine nodes agree too.
 | 3.9 round robin | `SelectPrimary`, branch with eligibility off |
 | 3.14 quorum (unchanged) | `PreparePhase` / `CommitPhase` / `ProcessMessage`; the Commit certificate in `RecordVote` |
 | 3.8 view advance | `StartConsensusRound` |
-| 3.24 primary from E(r) | `SelectPrimary`, branch with eligibility on |
-| 3.24b eps_i(r) | `ComputeEligibleSet`, candidate test |
-| 3.25 T_deadline | `ProcessMessage` (Pre-Prepare), `PrePreparePhase`, `RecordVote` |
-| 3.26 F(v) | `FaultScore` |
-| 3.27 F > theta | `CloseRound`, flag loop |
-| 3.28 (revised) at most f excluded | `ComputeEligibleSet`, `maxExcl = f` |
-| 3.29 L(v) | `SuccessRatio` |
+| 3.28 primary from E(r) | `SelectPrimary`, branch with eligibility on |
+| 3.26 eps_i(r) | `ComputeEligibleSet`, candidate test |
+| 3.29 T_deadline | `ProcessMessage` (Pre-Prepare), `PrePreparePhase`, `RecordVote` |
+| 3.30 F(v) | `FaultScore` |
+| 3.31 F > theta | `CloseRound`, flag loop |
+| 3.32 (revised) at most f excluded | `ComputeEligibleSet`, `maxExcl = f` |
+| 3.33 L(v) | `SuccessRatio` |
 | Section 3.4.2.4 chain linkage | `ProcessMessage` (Pre-Prepare), `FinalizeBlock` |
 
 ## 6. Design decisions an examiner may ask about
@@ -285,7 +285,7 @@ final runs, Byzantine nodes agree too.
 2. **I and M are disjoint.** An invalid proposal is not also counted as missed.
 3. **Effective exclusion length is about W + K.** F(v) is recomputed over the window
    every round, so one fault keeps v flagged while it stays in the window, and K
-   rounds are added after that. This is the literal reading of Eq. 3.24b.
+   rounds are added after that. This is the literal reading of Eq. 3.26.
 4. **Agreement on E(r) assumes reliable delivery among honest nodes.** The
    certificates tolerate a small loss. But an attacker that floods the shared bus can
    make honest nodes observe different rounds. This showed up during testing, when
@@ -304,7 +304,7 @@ final runs, Byzantine nodes agree too.
 2. **There is no chain synchronisation** (see 3.2).
 3. **Fixed in revision 4** (section 9): Falcon Pre-Prepares over 65,507 bytes are now
    fragmented, and `--fullSigs` signs every transaction.
-4. **The per-block TPS (Eq. 3.48) is a per-block rate, not system throughput**, and
+4. **The per-block TPS (Eq. 3.56) is a per-block rate, not system throughput**, and
    its mean over rows is sensitive to rows with very small finality (finding C).
 5. **Warnings already present before this work**: `-Wreorder` on the constructor and
    deprecated `SHA256_*` calls. The new code adds no warnings.
@@ -368,7 +368,7 @@ Full details and results are in `thesis-results/round3/SIGNATURE.md`.
 - **How they are computed.** `finality_prop` = commit time - t3, where t3 is the
   primary's exact proposal time. It is taken from `g_proposalTime[hash]`, a
   measurement-only map, because `block.timestamp` is serialised to 6 significant
-  digits. Then `tps_prop` = tx / (finality_prop + tx x t_sign) (Eq 3.48) and
+  digits. Then `tps_prop` = tx / (finality_prop + tx x t_sign) (Eq 3.56) and
   `latency_prop` = Kafka wait + finality_prop (exactly t4 - t1).
 - **New scripts:**
   - `run_round4.sh`: `run_thesis.sh` plus `--fullSigs=true --propCols=true`.

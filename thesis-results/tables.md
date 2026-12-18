@@ -162,9 +162,9 @@ The figure plots the time series written by SampleMetrics(): committed tx per 30
 | ECDSA committed tx/s after attack (thesis: 0) | 0.00 | 0.00 +/- 0.00 |  |
 | Falcon committed tx/s before attack (thesis: ~115) | 115.00 | 4.61 +/- 0.16 | **CHANGED -96.0%** |
 | Falcon committed tx/s after attack (thesis: 110-115; Table 4.6: 114.5) | 114.50 | 4.70 +/- 0.15 | **CHANGED -95.9%** |
-| For reference: Falcon per-block TPS (Eq. 3.48) before attack | - | 744.0 +/- 4.2 |  |
-| For reference: Falcon per-block TPS (Eq. 3.48) after attack | - | 745.9 +/- 4.1 |  |
-| For reference: ECDSA per-block TPS (Eq. 3.48) before attack | - | 1054.4 +/- 10.5 |  |
+| For reference: Falcon per-block TPS (Eq. 3.56) before attack | - | 744.0 +/- 4.2 |  |
+| For reference: Falcon per-block TPS (Eq. 3.56) after attack | - | 745.9 +/- 4.1 |  |
+| For reference: ECDSA per-block TPS (Eq. 3.56) before attack | - | 1054.4 +/- 10.5 |  |
 | ECDSA blocks committed after attack | 0 | 0.0 +/- 0.0 |  |
 
 ### Section 4.3.1 / Figure 4.10: Byzantine (15 tx, tau = 3 s, 600 s, clearMempool=false)

@@ -165,9 +165,9 @@ Committed throughput = committed tx per 30 s window / 30 s (SampleMetrics). Curr
 | ECDSA committed tx/s after attack | 0.00 | 0.00 +/- 0.00 |  |
 | Falcon committed tx/s before attack | 4.61 | 4.61 +/- 0.16 | +0.1% |
 | Falcon committed tx/s after attack (Table 4.6: 4.70) | 4.70 | 4.70 +/- 0.15 | +0.0% |
-| Falcon per-block TPS (Eq. 3.48) before attack | - | 411.9 +/- 0.7 |  |
-| Falcon per-block TPS (Eq. 3.48) after attack | 745.9 | 411.2 +/- 0.9 | **CHANGED -44.9%** |
-| ECDSA per-block TPS (Eq. 3.48) before attack | 1054.4 | 898.0 +/- 3.3 | **CHANGED -14.8%** |
+| Falcon per-block TPS (Eq. 3.56) before attack | - | 411.9 +/- 0.7 |  |
+| Falcon per-block TPS (Eq. 3.56) after attack | 745.9 | 411.2 +/- 0.9 | **CHANGED -44.9%** |
+| ECDSA per-block TPS (Eq. 3.56) before attack | 1054.4 | 898.0 +/- 3.3 | **CHANGED -14.8%** |
 | ECDSA blocks committed after attack | 0 | 0.0 +/- 0.0 |  |
 
 ### Section 4.3.1 / Figure 4.10: Byzantine (15 tx, tau = 3 s, 600 s, clearMempool=false)

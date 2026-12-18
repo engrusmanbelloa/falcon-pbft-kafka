@@ -18,7 +18,7 @@ There is no TPS or throughput calculation anywhere in the repository:
   457          NS_LOG_UNCOND("Current simulation time: " << currentTime << " seconds");
   ```
 
-So the PQ-DPoL paper's TPS values must have been computed outside this code, presumably as transactions per block times blocks over elapsed simulation time, read from those log lines. The method is not in the repository. It cannot be confirmed whether it matches Eq 3.48 (tx / (finality + signing delay), per block), and it very likely doesn't: Eq 3.48 is a per-block rate, while a log-based count gives a system rate.
+So the PQ-DPoL paper's TPS values must have been computed outside this code, presumably as transactions per block times blocks over elapsed simulation time, read from those log lines. The method is not in the repository. It cannot be confirmed whether it matches Eq 3.56 (tx / (finality + signing delay), per block), and it very likely doesn't: Eq 3.56 is a per-block rate, while a log-based count gives a system rate.
 
 Two variables that look like load parameters are set but never read: `tx_size = 1000` and `tx_speed = 1000` (`dpol-node.cc:273-274`, declared at lines 52-53).
 
@@ -63,4 +63,4 @@ These are reported as found; nothing was changed.
    - As committed, `InitializeMempool` (`:172-176`) therefore creates 0 transactions, `GetPendingTxs` prints "Memory Pool is empty" and returns an empty block, and `GenerateTx` (`:186`) would divide by zero if called.
    - The published results must have been produced with values not in the repository.
 
-**For the thesis.** The PQ-DPoL TPS baseline in Tables 4.1-4.3 is taken from the paper, not from this code. Its definition cannot be checked against Eq 3.48, and the paper's network (100 nodes, 3 Mbit/s, 3 ms plus 3-5 ms per send) is not the network Q-Chain is evaluated on. The comparison should say so.
+**For the thesis.** The PQ-DPoL TPS baseline in Tables 4.1-4.3 is taken from the paper, not from this code. Its definition cannot be checked against Eq 3.56, and the paper's network (100 nodes, 3 Mbit/s, 3 ms plus 3-5 ms per send) is not the network Q-Chain is evaluated on. The comparison should say so.

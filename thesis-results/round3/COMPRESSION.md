@@ -4,7 +4,7 @@
 
 All seven numbers come from one formula in `plot-results.py`. None comes from a simulation.
 
-**The model (Eq 3.56), `plot-results.py:188-209`:**
+**The model (Eq 3.64), `plot-results.py:188-209`:**
 ```python
 188  _R_MAX_ZSTD   = 52.74   # % asymptotic saving - Zstd on Falcon-512 data
 189                           # (lzbench Zstd-1: 65.36% x Falcon scale 0.8069)
@@ -54,7 +54,7 @@ Every transaction carries a signature, including what would be Kafka padding (se
 
 ### Saving % (CR in brackets)
 
-| tx/block | Eq 3.56 projection | hex: Zstd | hex: Snappy | falcon: Zstd | falcon: Snappy | ecdsa: Zstd | ecdsa: Snappy |
+| tx/block | Eq 3.64 projection | hex: Zstd | hex: Snappy | falcon: Zstd | falcon: Snappy | ecdsa: Zstd | ecdsa: Snappy |
 |---:|---:|---:|---:|---:|---:|---:|---:|
 | 10,000 | 23.65 (0.763) | 48.57 (0.514) | 0.30 (0.997) | 3.06 (0.969) | 0.04 (1.000) | 24.62 (0.754) | 17.21 (0.828) |
 | 20,000 | 36.70 (0.633) | 48.57 (0.514) | 0.38 (0.996) | 3.08 (0.969) | 0.03 (1.000) | 24.82 (0.752) | 17.26 (0.827) |
@@ -78,7 +78,7 @@ Every transaction carries a signature, including what would be Kafka padding (se
 
 ## What this means for the thesis
 
-1. **There is no saturation curve.** Zstd's saving is flat in block size from 10k to 100k transactions in every encoding: within 0.1 pp for hex and within 0.5 pp for binary Falcon, and it is already reached at 15 tx. Zstd level 3 has a window of a few MB, but signature bytes are random, so a larger block gives it nothing more to exploit. The rising curve of Eq 3.56 is a property of the fitted model (and of the PQ-DPoL data it was fitted to), not of these blocks.
+1. **There is no saturation curve.** Zstd's saving is flat in block size from 10k to 100k transactions in every encoding: within 0.1 pp for hex and within 0.5 pp for binary Falcon, and it is already reached at 15 tx. Zstd level 3 has a window of a few MB, but signature bytes are random, so a larger block gives it nothing more to exploit. The rising curve of Eq 3.64 is a property of the fitted model (and of the PQ-DPoL data it was fitted to), not of these blocks.
 2. **Real Falcon blocks compress by about 3 %, not 52.7 %.** The 48.6 % measured on hex blocks is almost exactly the hex redundancy: 666 B written as 1,332 characters, so the best possible saving on the signature is 50 %. The binary encoding without compression (722 B/tx) is already smaller than hex compressed with Zstd (711 B/tx). The remaining 3 % comes from the text fields (txId, offsets, timestamps, payload).
 3. **ECDSA blocks compress more (about 26 %)** because the text fields are a larger share of a 119-byte transaction.
 4. **Snappy saves under 0.5 % on hex and Falcon blocks** (it has no entropy coder, so hex text is not compressed) and about 18 % on ECDSA. The PQ-DPoL comparison (42.1 % Snappy) is therefore not reproducible on these blocks either. Their figure was measured on their own data, not these blocks.
@@ -94,7 +94,7 @@ Every transaction carries a signature, including what would be Kafka padding (se
    Binary Falcon saves less in absolute terms than the model (191 MiB against 319 MB), even though its blocks are 9 times larger than the 80 B/tx model assumes. The hex column saves far more only because its blocks are 17 times larger and half of each signature is hex redundancy. As a percentage, the Falcon saving is 3.5 %, not 52 %.
 
 **Suggested wording.** Sections 4.2.6-4.2.8 should either:
-- (a) present Eq 3.56 explicitly as a projection calibrated on published benchmarks, and state that measured Zstd on binary Falcon-512 blocks saves about 3 %; or
+- (a) present Eq 3.64 explicitly as a projection calibrated on published benchmarks, and state that measured Zstd on binary Falcon-512 blocks saves about 3 %; or
 - (b) replace the curves with the measured table above.
 
 The design target CR < 0.7 is met only by the hex surrogate, and only because of its encoding.

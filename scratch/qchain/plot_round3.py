@@ -7,7 +7,7 @@
                                   (fragmentation + full signatures)
   fig_4_6b_finality.png           Falcon vs ECDSA finality, receipt-anchored
                                   and anchored at t3, with fragments per block
-  fig_4_7_compression_measured.png  Eq 3.56 projection vs measured Zstd/Snappy
+  fig_4_7_compression_measured.png  Eq 3.64 projection vs measured Zstd/Snappy
                                   in three encodings (compression_measured.csv)
 
 usage: MPLBACKEND=Agg python3 scratch/qchain/plot_round3.py
@@ -63,7 +63,7 @@ for sc, col, mk in (("falcon", "tab:red", "s"), ("ecdsa", "gray", "o")):
         rec.append(ar.vals(rs, "finality"))
         t3.append(ar.vals(rs, "fin_t3"))
     lab = "Falcon-512" if sc == "falcon" else "ECDSA"
-    for ax, data, ttl in ((axs[0], rec, "receipt-anchored (as logged)"), (axs[1], t3, "anchored at proposal t3 (Eq 3.49)")):
+    for ax, data, ttl in ((axs[0], rec, "receipt-anchored (as logged)"), (axs[1], t3, "anchored at proposal t3 (Eq 3.57)")):
         ax.errorbar(xs, [st.mean(v) for v in data], yerr=[st.stdev(v) for v in data],
                     marker=mk, color=col, capsize=3, label=lab)
         ax.set_title(f"Finality, {ttl}", fontweight="bold")
@@ -80,7 +80,7 @@ m = pd.read_csv(os.path.join(R3, "compression_measured.csv"))
 m = m[m.tx >= 10000]
 fig, ax = plt.subplots(figsize=(10, 6))
 p = m[m.encoding == "hex"]
-ax.plot(p.tx, p.eq358_saving_pct, "k--", lw=2, label="Eq 3.56 projection (thesis Fig 4.7)")
+ax.plot(p.tx, p.eq358_saving_pct, "k--", lw=2, label="Eq 3.64 projection (thesis Fig 4.7)")
 sty = {"hex": ("tab:blue", "Hex surrogate (as simulated)"),
        "falcon": ("tab:red", "Binary Falcon-512, 666 B"),
        "ecdsa": ("gray", "Binary ECDSA, 64 B")}

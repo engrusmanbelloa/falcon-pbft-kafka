@@ -36,7 +36,7 @@ Both schemes now commit 99 of 99 blocks at every size, with 0 forks and 0 lost f
 
 **Counting.**
 - **Bandwidth.** Every datagram, fragment or not, is counted in `bytes_sent` and `messagesSent`. The `WIRE_STATS` line in `stdout.txt` reports datagrams, bytes, fragments, fragmented messages, fragments per Pre-Prepare, Pre-Prepare size, reassembled and incomplete messages.
-- **Finality.** Pieces occupy the bus, so they delay the votes and therefore t4. A replica sets its t3 (receipt time) only when the Pre-Prepare is complete, as it did before for an IP-fragmented datagram. The table below therefore also gives finality anchored at the primary's proposal time t3 (Eq 3.49), which includes the full time the Pre-Prepare spends on the wire. It is computed per height as `time - min(time - finality)`; the minimum is the primary's own row.
+- **Finality.** Pieces occupy the bus, so they delay the votes and therefore t4. A replica sets its t3 (receipt time) only when the Pre-Prepare is complete, as it did before for an IP-fragmented datagram. The table below therefore also gives finality anchored at the primary's proposal time t3 (Eq 3.57), which includes the full time the Pre-Prepare spends on the wire. It is computed per height as `time - min(time - finality)`; the minimum is the primary's own row.
 
 **Flags.** `--fragment` (default `true`) and `--pacingRate` (default `80e6`). Fragmentation is on by default because it changes only messages that previously failed to send (see 2c).
 
@@ -66,7 +66,7 @@ With `--fullSigs=true` at 15 tx, seed 1, the run commits the same 99 heights on 
 | Block size | 22,193 -> 11,617 B (-47.7 %) | 2,930 -> 1,970 B (-32.8 %) | Binary instead of hex signatures. All 15 transactions were already gossip-signed (about 300 gossip tx per round), so signing the Kafka padding adds nothing at 15 tx |
 | Zstd saving | 48.4 -> 2.6 % | 47.6 -> 18.0 % | The hex redundancy is gone (see COMPRESSION.md) |
 | Finality | 24.51 -> 20.49 ms (-16.4 %) | 14.12 -> 13.16 ms (-6.8 %) | Half the bytes on the bus per Pre-Prepare and per gossip transaction. This outweighs the extra block-signature verification (+0.15 / +0.04 ms) |
-| TPS (Eq 3.48) | 741.5 -> 749.0 (+1.0 %) | 1,054.5 -> 1,120.4 (+6.2 %) | Follows finality |
+| TPS (Eq 3.56) | 741.5 -> 749.0 (+1.0 %) | 1,054.5 -> 1,120.4 (+6.2 %) | Follows finality |
 | Latency, energy | -0.2 %, 0 % | -0.04 %, 0 % | |
 
 ## 2d. Results: Falcon vs ECDSA, 10-500 tx, tau 3 s, 300 s, seeds 1-10
@@ -97,7 +97,7 @@ With `--fullSigs=true` at 15 tx, seed 1, the run commits the same 99 heights on 
 | 250 | 0.5 +/- 0.5 / 99.0 +/- 0.0 | 99.0 +/- 0.0 / 99.0 +/- 0.0 | 180.6 +/- 0.0 | 3 +/- 0 | 29.3 +/- 0.0 | 1 +/- 0 | 4.15 +/- 0.00 | 0.73 +/- 0.00 | 0 / 0 | 0 |
 | 500 | 0.0 +/- 0.0 / 99.0 +/- 0.0 | 99.0 +/- 0.0 / 99.0 +/- 0.0 | 360.4 +/- 0.0 | 6 +/- 0 | 58.3 +/- 0.0 | 1 +/- 0 | 7.57 +/- 0.00 | 1.29 +/- 0.00 | 0 / 0 | 0 |
 
-### TPS (Eq 3.48, mean of rows)
+### TPS (Eq 3.56, mean of rows)
 
 | Tx | Falcon thesis / R2 / R3 | ECDSA thesis / R2 / R3 | dTPS % (Falcon vs ECDSA) thesis / R2 / R3 |
 |---|---|---|---|

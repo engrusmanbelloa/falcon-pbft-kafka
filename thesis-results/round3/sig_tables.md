@@ -15,7 +15,7 @@ Round 3 = this run: fragmentation on, `--fullSigs=true`; 10 seeds. Round 2 = pre
 | 250 | 0.5 +/- 0.5 / 99.0 +/- 0.0 | 99.0 +/- 0.0 / 99.0 +/- 0.0 | 180.6 +/- 0.0 | 3 +/- 0 | 29.3 +/- 0.0 | 1 +/- 0 | 4.15 +/- 0.00 | 0.73 +/- 0.00 | 0 / 0 | 0 |
 | 500 | 0.0 +/- 0.0 / 99.0 +/- 0.0 | 99.0 +/- 0.0 / 99.0 +/- 0.0 | 360.4 +/- 0.0 | 6 +/- 0 | 58.3 +/- 0.0 | 1 +/- 0 | 7.57 +/- 0.00 | 1.29 +/- 0.00 | 0 / 0 | 0 |
 
-### TPS (Eq 3.48, mean of rows)
+### TPS (Eq 3.56, mean of rows)
 
 | Tx | Falcon thesis / R2 / R3 | ECDSA thesis / R2 / R3 | dTPS % (Falcon vs ECDSA) thesis / R2 / R3 |
 |---|---|---|---|

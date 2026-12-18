@@ -215,7 +215,7 @@ def measure_bytes_per_tx(filepath):
 
 def plot_measured_compression(df):
     """
-    Measured Zstd compression from simulation (Equations 3.34, 3.53).
+    Measured Zstd compression from simulation (Equations 3.42, 3.61).
     Covers the batch-size range reproducible in NS-3.
     """
     fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(13, 6))

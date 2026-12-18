@@ -5,14 +5,14 @@ Measured on serialised **full-signature blocks**, exactly as `--fullSigs=true` w
 - Signatures are written as `#<len>:` + raw bytes, the same layout as `Block::Serialize`.
 - Zstd is level 3 (python-zstandard); Snappy is python-snappy.
 - Each value is the mean +/- sd over 10 seeds (3 seeds for the 10k-100k-transaction blocks, whose sd is below 0.04 pp).
-- CR = S_c / S_u (Eq 3.34). Saving = 100 (1 - CR) (Eq 3.53).
+- CR = S_c / S_u (Eq 3.42). Saving = 100 (1 - CR) (Eq 3.61).
 - Script: `scratch/qchain/measure_compression_r4.py`. Raw data: `compression_measured.csv`.
 
 ## What PQ-DPoL's Figure 2 actually plots
 
 I read the published figure (Kim et al., 2024, *Applied Sciences* 14(18):8394, Fig 2, image `applsci-14-08394-g002`):
 - **x-axis:** "Data Size (Transactions)", ticks 20,000-100,000. The points are at 10,000, 20,000, ... 100,000 *transactions*.
-- **y-axis:** "Compression Ratio (%)", rising from about 20.5 % to a peak of 42.12 % at 80,000. A *rising* "ratio" is what Eq 3.53 calls a saving.
+- **y-axis:** "Compression Ratio (%)", rising from about 20.5 % to a peak of 42.12 % at 80,000. A *rising* "ratio" is what Eq 3.61 calls a saving.
 - **Text:** "The compression algorithm was tested with varying data sizes ranging from 10,000 to 100,000 transactions."
 - **Bytes:** the paper never states the data size in bytes, or what a transaction contains.
 
@@ -40,7 +40,7 @@ Each block holds whole transactions; its size is the closest achievable to the t
 
 ## Part 2: data size in transactions (PQ-DPoL's actual axis)
 
-| Transactions | Falcon block (MB) | Falcon Zstd CR | Falcon Zstd saving % | Falcon Snappy saving % | ECDSA block (MB) | ECDSA Zstd CR | ECDSA Zstd saving % | ECDSA Snappy saving % | PQ-DPoL Fig 2 (%) | Eq 3.56 projection (%) |
+| Transactions | Falcon block (MB) | Falcon Zstd CR | Falcon Zstd saving % | Falcon Snappy saving % | ECDSA block (MB) | ECDSA Zstd CR | ECDSA Zstd saving % | ECDSA Snappy saving % | PQ-DPoL Fig 2 (%) | Eq 3.64 projection (%) |
 |---|---|---|---|---|---|---|---|---|---|---|
 | 10,000 | 7.2 | 0.9695 +/- 0.0001 | 3.05 +/- 0.01 | 0.05 +/- 0.02 | 1.16 | 0.7535 +/- 0.0003 | 24.65 +/- 0.03 | 17.17 +/- 0.07 | 20.5 | 23.65 |
 | 20,000 | 14.4 | 0.9693 +/- 0.0000 | 3.07 +/- 0.00 | 0.05 +/- 0.02 | 2.34 | 0.7518 +/- 0.0002 | 24.82 +/- 0.02 | 17.27 +/- 0.03 | 28.0 | 36.70 |
@@ -91,7 +91,7 @@ The simulator compresses every finalised block with libzstd level 3 (`CompressBl
    - It rises only for the very small blocks of the 3-19 tx sweep: below about 2 kB for ECDSA (3-20 %), and Falcon blocks of 3-5 tx are slightly *expanded* (CR > 1).
 4. **The comparison with PQ-DPoL does not hold for blocks like ours.**
    - PQ-DPoL's 20.5-42.1 % (Snappy, on their own transaction data) cannot be reproduced on Falcon-signed blocks, where Snappy saves about 0 %.
-   - The thesis's Eq 3.56 curve (23.7 % -> 52.7 %) is a fit to PQ-DPoL's points scaled by an lzbench factor. It does not describe these blocks in any encoding.
+   - The thesis's Eq 3.64 curve (23.7 % -> 52.7 %) is a fit to PQ-DPoL's points scaled by an lzbench factor. It does not describe these blocks in any encoding.
 5. **What the thesis can say.**
    - Measured Zstd level 3 on full-signature Falcon-512 blocks saves about 2-4 % of storage and replication bandwidth.
    - Compression does not offset Falcon's signature overhead: a compressed Falcon block is still about 6 times the size of an uncompressed ECDSA block holding the same transactions.

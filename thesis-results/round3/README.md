@@ -2,7 +2,7 @@
 
 | File | Contents |
 |---|---|
-| `COMPRESSION.md` | Task 1: where 52.7 %, 23.7 %, 52.3 %, CR 0.763/0.473, 319 MB, 79.1 MB and 47.5 GB come from (code lines), and measured Zstd-3 / Snappy on 10k-100k-tx blocks in three encodings against the Eq 3.56 projection |
+| `COMPRESSION.md` | Task 1: where 52.7 %, 23.7 %, 52.3 %, CR 0.763/0.473, 319 MB, 79.1 MB and 47.5 GB come from (code lines), and measured Zstd-3 / Snappy on 10k-100k-tx blocks in three encodings against the Eq 3.64 projection |
 | `compression_measured.csv` | Raw measurements (`scratch/qchain/measure_compression.py`) |
 | `SIGNATURE.md` | Task 2: fragmentation, full signatures, the 15-tx byte-for-byte check, and Table 4.5 re-run (seeds 1-10, thesis / round 2 / round 3) |
 | `sig_tables.md` | The tables only (`scratch/qchain/analyze_round3.py`) |

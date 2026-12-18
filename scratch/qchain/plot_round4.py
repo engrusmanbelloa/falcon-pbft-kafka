@@ -4,7 +4,7 @@
   thesis-results/round4/figures/receipt_anchored/   every Chapter 4 figure,
         finality / TPS / latency as logged (t3 = node's receipt)
   thesis-results/round4/figures/proposal_anchored/  the same figures with the
-        proposal-anchored columns (t3 = primary's proposal, Eq 3.49)
+        proposal-anchored columns (t3 = primary's proposal, Eq 3.57)
 In both, Figure 4.7 is replaced by the measured compression against data size
 in BYTES (left) and, for reference, against transactions with PQ-DPoL's Fig 2
 points (right; PQ-DPoL's own axis is "Data Size (Transactions)").
@@ -60,7 +60,7 @@ def fig_4_7_bytes():
     a1.legend(fontsize=7, loc="upper left")
     a2.plot(PQ_X, PQ_Y, "bx--", label="PQ-DPoL Fig 2 (Kim et al., 2024), reported")
     S = np.array(PQ_X)
-    a2.plot(S, 52.74 * (1 - np.exp(-S / 16807)), "k--", label="Eq 3.56 projection (thesis)")
+    a2.plot(S, 52.74 * (1 - np.exp(-S / 16807)), "k--", label="Eq 3.64 projection (thesis)")
     a2.set_title("For reference: vs transactions (PQ-DPoL's axis)", fontweight="bold")
     a2.set_xlabel("Data size (transactions per block)")
     a2.set_ylabel("Storage saving (%)")

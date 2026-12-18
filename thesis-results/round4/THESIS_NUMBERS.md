@@ -12,8 +12,8 @@
 - **CHANGED** marks a move of more than 2 %. A percentage change against a value close to zero (for example -0.01 % or +1.0 %) is not meaningful; read the new value directly.
 - **Two finality anchors**, in every table that involves finality, TPS or latency:
   - **R (receipt-anchored)**: finality starts when *this node* receives the Pre-Prepare. This is what the simulator has always logged.
-  - **P (proposal-anchored)**: finality starts at the *primary's proposal time* t3. This is the thesis's own definition (Section 3.6.2 / Eq 3.49: "from when a block is first proposed until it becomes the canonical committed block", Habib et al., 2025).
-  - P-TPS is Eq 3.48 with that finality: tx / (finality_P + tx x t_sign).
+  - **P (proposal-anchored)**: finality starts at the *primary's proposal time* t3. This is the thesis's own definition (Section 3.6.2 / Eq 3.57: "from when a block is first proposed until it becomes the canonical committed block", Habib et al., 2025).
+  - P-TPS is Eq 3.56 with that finality: tx / (finality_P + tx x t_sign).
   - P-latency is the Kafka wait plus finality_P, i.e. exactly t4 - t1.
   - The simulator now writes all three as extra CSV columns (`--propCols=true`). t3 is the primary's exact proposal time.
   - For the primary's own row R = P. For every other row P >= R; the difference is the time the Pre-Prepare spends on the wire.
@@ -62,7 +62,7 @@ Receipt anchoring produces the large, irregular steps. Its per-row TPS includes 
    - the scaling is about n^1.36, and 20-validator finality is 33.5 ms;
    - the "Average (5 and 50 nodes)" row becomes 70.8 against 70 ms, i.e. -1.1 %.
 
-   Under receipt anchoring the numbers improve slightly on the current text, but that anchor is not what Eq 3.49 defines.
+   Under receipt anchoring the numbers improve slightly on the current text, but that anchor is not what Eq 3.57 defines.
 2. **TPS (Abstract, 4.2.1, 5.2, 5.3).** With full signatures:
    - average TPS is 610 (R) or 340 (P), not 654;
    - the improvement over PQ-DPoL is 427 % (R) or 201 % (P), not 463 %.
@@ -75,8 +75,8 @@ Receipt anchoring produces the large, irregular steps. Its per-row TPS includes 
 ## Figures
 
 - `figures/receipt_anchored/` and `figures/proposal_anchored/` each hold the full Chapter 4 set, drawn from the corresponding pooled data.
-- **Fig 4.7** is replaced by `fig_4_7_compression_vs_bytes.png`. The left panel is measured saving against block size in bytes, including the 3-19 tx sweep blocks. The right panel is against transactions, with PQ-DPoL's reported points and the Eq 3.56 curve.
-- **Figs 4.8 and 4.9** are still drawn from the Eq 3.56 model (unchanged code). `COMPRESSION.md` gives the measured values that should replace them.
+- **Fig 4.7** is replaced by `fig_4_7_compression_vs_bytes.png`. The left panel is measured saving against block size in bytes, including the 3-19 tx sweep blocks. The right panel is against transactions, with PQ-DPoL's reported points and the Eq 3.64 curve.
+- **Figs 4.8 and 4.9** are still drawn from the Eq 3.64 model (unchanged code). `COMPRESSION.md` gives the measured values that should replace them.
 - **Fig 4.4** is in uWh.
 
 ## Tables (R = receipt-anchored, P = proposal-anchored; one value where both are equal)
@@ -250,9 +250,9 @@ Committed throughput = committed tx per 30 s window / 30 s (SampleMetrics). Curr
 | ECDSA committed tx/s after attack | 0.00 | 0.00 +/- 0.00 |  |
 | Falcon committed tx/s before attack | 4.61 | 4.61 +/- 0.16 | +0.1% |
 | Falcon committed tx/s after attack (Table 4.6: 4.70) | 4.70 | 4.70 +/- 0.15 | +0.0% |
-| Falcon per-block TPS (Eq. 3.48) before attack | - | R: 750.7 +/- 5.5<br>P: 411.9 +/- 0.7 |  |
-| Falcon per-block TPS (Eq. 3.48) after attack | 745.9 | R: 748.9 +/- 6.6<br>P: 411.2 +/- 0.9 | R: +0.4%<br>P: **CHANGED -44.9%** |
-| ECDSA per-block TPS (Eq. 3.48) before attack | 1054.4 | R: 1111.4 +/- 15.6<br>P: 898.0 +/- 3.3 | R: **CHANGED +5.4%**<br>P: **CHANGED -14.8%** |
+| Falcon per-block TPS (Eq. 3.56) before attack | - | R: 750.7 +/- 5.5<br>P: 411.9 +/- 0.7 |  |
+| Falcon per-block TPS (Eq. 3.56) after attack | 745.9 | R: 748.9 +/- 6.6<br>P: 411.2 +/- 0.9 | R: +0.4%<br>P: **CHANGED -44.9%** |
+| ECDSA per-block TPS (Eq. 3.56) before attack | 1054.4 | R: 1111.4 +/- 15.6<br>P: 898.0 +/- 3.3 | R: **CHANGED +5.4%**<br>P: **CHANGED -14.8%** |
 | ECDSA blocks committed after attack | 0 | 0.0 +/- 0.0 |  |
 
 ### Section 4.3.1 / Figure 4.10: Byzantine (15 tx, tau = 3 s, 600 s, clearMempool=false)

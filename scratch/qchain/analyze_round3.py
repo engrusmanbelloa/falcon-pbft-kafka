@@ -8,10 +8,10 @@ usage: analyze_round3.py [round3-runs] [round2-runs] [out-dir]
 
 Metrics per run (one seed), then mean +/- sample sd over seeds:
   blocks     distinct heights in the per-block CSV (out of 99 rounds)
-  tps        Eq 3.48, mean over all rows of all nodes (thesis method)
+  tps        Eq 3.56, mean over all rows of all nodes (thesis method)
   latency    mean over all rows (ms)
   finality   mean over all rows (ms); receipt-anchored, as the simulator logs it
-  fin_t3     finality anchored at the primary's proposal time t3 (Eq 3.49):
+  fin_t3     finality anchored at the primary's proposal time t3 (Eq 3.57):
              t3 = min over the height's rows of (time - finality), i.e. the
              primary's own row; fin_t3 = time - t3. Includes the time the
              Pre-Prepare (all its fragments) spends on the wire.
@@ -137,7 +137,7 @@ for tx in SIZES:
       f"{ms(vals(f3,'mb_round'), '.2f')} | {ms(vals(e3,'mb_round'), '.2f')} | "
       f"{sum(vals(f3,'incomplete')):.0f} / {sum(vals(e3,'incomplete')):.0f} | {forks} |")
 
-P("\n### TPS (Eq 3.48, mean of rows)\n")
+P("\n### TPS (Eq 3.56, mean of rows)\n")
 P("| Tx | Falcon thesis / R2 / R3 | ECDSA thesis / R2 / R3 | dTPS % (Falcon vs ECDSA) thesis / R2 / R3 |")
 P("|---|---|---|---|")
 summ = {}

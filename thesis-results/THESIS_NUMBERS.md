@@ -88,7 +88,7 @@ The new figures are in `thesis-results/figures/`. The old figures were not touch
 | "Falcon-512 exceeds ECDSA by 27.2 % at 500 transactions ... network-bound regime" (Abstract, 4.2.5, Table 4.6) | Not reproducible: Falcon blocks of 50 tx or more exceed the UDP datagram limit (D) | Remove the crossover claim, or re-model large blocks first |
 | "load-dependent crossover", "regime-dependent penalty" (4.2.5) | Same | Same |
 | "ECDSA ... about 130-140 TPS ... Falcon ... 115 TPS" (4.3.2); "avg. 114.5 TPS" (Table 4.6) | Hard-coded figure values (A) | Use 4.6 committed tx/s, or per-block TPS about 744 (Falcon) and 1,054 (ECDSA), and name the unit |
-| "Zstd achieves a peak saving of 52.7 % ... results confirm" (4.2.6-4.2.8, Abstract) | Model projection, not measured (B) | Label as projected from Eq. 3.56 with the literature constants |
+| "Zstd achieves a peak saving of 52.7 % ... results confirm" (4.2.6-4.2.8, Abstract) | Model projection, not measured (B) | Label as projected from Eq. 3.64 with the literature constants |
 | "committed 95.5 % ... against 99.0 % fault-free, a loss of seven rounds" (Abstract, 4.3.1) | Single seed, /200, and an old run with forks | 94.6 +/- 1.4 % vs 100 % of 199 rounds; 10.7 +/- 2.8 rounds lost (10 seeds) |
 | "ledger height rose strictly and contiguously ... no fork" (4.3.1) | The old code could not detect forks and did fork | Holds after the fixes, now verified by a hash comparison across all nodes |
 | "all three topologies sustained about 99 blocks over 100 rounds" (4.1.1) | 300 s runs 99 rounds, not 100 | "99 blocks in 99 rounds" |
@@ -130,8 +130,8 @@ corresponding text has to be rewritten, not just re-numbered.
   so roughly half of the encoding is redundant. It is **not** evidence about real
   Falcon signatures, which are close to incompressible.
 
-### C. TPS (Eq. 3.48) is a per-block rate, not the system's throughput
-- **What Eq. 3.48 computes.** `tx / (finality + signing delay)` for each block, on
+### C. TPS (Eq. 3.56) is a per-block rate, not the system's throughput
+- **What Eq. 3.56 computes.** `tx / (finality + signing delay)` for each block, on
   each node. At 15 tx that is about 750 TPS.
 - **What the system commits.** 15 tx every 3 s round, which is **5 tx/s** (the
   topology table's "eff. tx/s" column).
@@ -370,9 +370,9 @@ The figure plots the time series written by SampleMetrics(): committed tx per 30
 | ECDSA committed tx/s after attack (thesis: 0) | 0.00 | 0.00 +/- 0.00 |  |
 | Falcon committed tx/s before attack (thesis: ~115) | 115.00 | 4.61 +/- 0.16 | **CHANGED -96.0%** |
 | Falcon committed tx/s after attack (thesis: 110-115; Table 4.6: 114.5) | 114.50 | 4.70 +/- 0.15 | **CHANGED -95.9%** |
-| For reference: Falcon per-block TPS (Eq. 3.48) before attack | - | 744.0 +/- 4.2 |  |
-| For reference: Falcon per-block TPS (Eq. 3.48) after attack | - | 745.9 +/- 4.1 |  |
-| For reference: ECDSA per-block TPS (Eq. 3.48) before attack | - | 1054.4 +/- 10.5 |  |
+| For reference: Falcon per-block TPS (Eq. 3.56) before attack | - | 744.0 +/- 4.2 |  |
+| For reference: Falcon per-block TPS (Eq. 3.56) after attack | - | 745.9 +/- 4.1 |  |
+| For reference: ECDSA per-block TPS (Eq. 3.56) before attack | - | 1054.4 +/- 10.5 |  |
 | ECDSA blocks committed after attack | 0 | 0.0 +/- 0.0 |  |
 
 ### Section 4.3.1 / Figure 4.10: Byzantine (15 tx, tau = 3 s, 600 s, clearMempool=false)

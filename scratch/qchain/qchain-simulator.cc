@@ -44,13 +44,13 @@ int main(int argc, char *argv[])
     // Eligibility-filtered primary selection (Section 3.4.1.6)
     bool     eligibility = false;   // false = Eq 3.9 round robin, exactly
     uint32_t eligW       = 50;      // window W (rounds)
-    double   eligTheta   = 0.5;     // theta (Eq 3.27)
+    double   eligTheta   = 0.5;     // theta (Eq 3.31)
     double   eligW1      = 1.0;     // weight of I(v)
     double   eligW2      = 3.0;     // weight of C(v)
     double   eligW3      = 1.0;     // weight of M(v)
     uint32_t eligK       = 50;      // exclusion length K (rounds)
-    double   eligLmin    = 0.6;     // Lmin (Eq 3.29)
-    double   eligAlpha   = 0.5;     // alpha (Eq 3.25)
+    double   eligLmin    = 0.6;     // Lmin (Eq 3.33)
+    double   eligAlpha   = 0.5;     // alpha (Eq 3.29)
     std::string byzMode      = "tamper"; // tamper | withhold | equivocate
     std::string roundLogFile = "";  // per-round CSV (empty = off)
     std::string hashLogFile  = "";  // per-node E(r) hash CSV (empty = off)
@@ -80,15 +80,15 @@ int main(int argc, char *argv[])
     cmd.AddValue("sampleInterval",    "TPS sampling interval (s)",          sampleInterval);
     cmd.AddValue("attackOutputFile",  "Attack time-series CSV",             attackOutputFile);
     cmd.AddValue("byzantine", "Enable Byzantine node behaviour", byzantineEnabled);   
-    cmd.AddValue("eligibility", "Eligibility-filtered primary selection (Eq 3.24)", eligibility);
+    cmd.AddValue("eligibility", "Eligibility-filtered primary selection (Eq 3.28)", eligibility);
     cmd.AddValue("W",     "Eligibility window W (rounds)",            eligW);
-    cmd.AddValue("theta", "Fault-score threshold theta (Eq 3.27)",    eligTheta);
+    cmd.AddValue("theta", "Fault-score threshold theta (Eq 3.31)",    eligTheta);
     cmd.AddValue("w1",    "Weight of invalid proposals I(v)",         eligW1);
     cmd.AddValue("w2",    "Weight of conflicting votes C(v)",         eligW2);
     cmd.AddValue("w3",    "Weight of missed proposals M(v)",          eligW3);
     cmd.AddValue("K",     "Exclusion length K (rounds)",              eligK);
-    cmd.AddValue("Lmin",  "Minimum success ratio Lmin (Eq 3.29)",     eligLmin);
-    cmd.AddValue("alpha", "Proposal deadline factor alpha (Eq 3.25)", eligAlpha);
+    cmd.AddValue("Lmin",  "Minimum success ratio Lmin (Eq 3.33)",     eligLmin);
+    cmd.AddValue("alpha", "Proposal deadline factor alpha (Eq 3.29)", eligAlpha);
     cmd.AddValue("byzMode", "Byzantine behaviour: tamper|withhold|equivocate", byzMode);
     cmd.AddValue("roundLog", "Per-round CSV file (empty = off)",      roundLogFile);
     cmd.AddValue("fragment", "Fragment messages > 65,507 B (UDP limit)", fragmentation);

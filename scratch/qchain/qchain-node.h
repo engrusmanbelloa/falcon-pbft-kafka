@@ -296,7 +296,7 @@ private:
 
     /* -----------------------------------------------------------------
      * ELIGIBILITY-FILTERED PRIMARY SELECTION (Section 3.4.1.6,
-     * Equations 3.24 - 3.29). Every node keeps this state locally and
+     * Equations 3.25 - 3.33). Every node keeps this state locally and
      * derives E(r) only from what it observed itself, so no extra message
      * is exchanged to agree on E(r).
      * ----------------------------------------------------------------- */
@@ -307,22 +307,22 @@ private:
         uint64_t round;                    ///< view number r
         uint32_t primary;                  ///< scheduled primary of round r
         bool     invalidProposal;          ///< I: Pre-Prepare failed verification
-        bool     missedProposal;           ///< M: no valid Pre-Prepare by deadline (Eq 3.25)
+        bool     missedProposal;           ///< M: no valid Pre-Prepare by deadline (Eq 3.29)
         bool     committed;                ///< Commit quorum seen for one digest (used by L)
         bool     appended;                 ///< this node's own chain grew this round
         std::map<uint32_t, uint32_t> conflicts; ///< C: node -> conflicting votes seen
     };
 
     // Parameters (attributes; CLI flags in qchain-simulator.cc)
-    bool     m_eligibility;   ///< enable Eq 3.24 (false = Eq 3.9 exactly)
+    bool     m_eligibility;   ///< enable Eq 3.28 (false = Eq 3.9 exactly)
     uint32_t m_eligW;         ///< sliding window W (rounds)
-    double   m_eligTheta;     ///< flag threshold theta (Eq 3.27)
-    double   m_eligW1;        ///< weight of I(v) (Eq 3.26)
-    double   m_eligW2;        ///< weight of C(v) (Eq 3.26)
-    double   m_eligW3;        ///< weight of M(v) (Eq 3.26)
+    double   m_eligTheta;     ///< flag threshold theta (Eq 3.31)
+    double   m_eligW1;        ///< weight of I(v) (Eq 3.30)
+    double   m_eligW2;        ///< weight of C(v) (Eq 3.30)
+    double   m_eligW3;        ///< weight of M(v) (Eq 3.30)
     uint32_t m_eligK;         ///< exclusion length K (rounds)
-    double   m_eligLmin;      ///< minimum success ratio Lmin (Eq 3.29)
-    double   m_eligAlpha;     ///< deadline factor alpha (Eq 3.25)
+    double   m_eligLmin;      ///< minimum success ratio Lmin (Eq 3.33)
+    double   m_eligAlpha;     ///< deadline factor alpha (Eq 3.29)
     std::string m_byzMode;      ///< Byzantine behaviour: tamper|withhold|equivocate
     std::string m_roundLogFile; ///< per-round CSV (written by logging node)
     std::string m_hashLogFile;  ///< per-node per-round E(r) hash CSV
@@ -357,13 +357,13 @@ private:
 
     /** Reset per-round observations at t_start(r). */
     void OpenRound();
-    /** Record round r into the window and update flags (Eq 3.26, 3.27). */
+    /** Record round r into the window and update flags (Eq 3.30, 3.31). */
     void CloseRound();
-    /** Fault score F(v) over the window (Eq 3.26). */
+    /** Fault score F(v) over the window (Eq 3.30). */
     double FaultScore(uint32_t v) const;
-    /** Success ratio L(v) over the window (Eq 3.29). */
+    /** Success ratio L(v) over the window (Eq 3.33). */
     double SuccessRatio(uint32_t v) const;
-    /** Build N \ E(r) for round r (Eq 3.24b with invariant Eq 3.28). */
+    /** Build N \ E(r) for round r (Eq 3.26 with invariant Eq 3.32). */
     void ComputeEligibleSet(uint64_t r);
     /** Log and cross-check the hash of E(r) (requirement 8). */
     void CheckEligibleSetAgreement(uint64_t r);

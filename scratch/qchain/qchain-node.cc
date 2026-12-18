@@ -132,7 +132,7 @@ TypeId QChainNode::GetTypeId(void)
 
             // ---- Eligibility-filtered primary selection (Section 3.4.1.6) ----
             .AddAttribute("Eligibility",
-                        "Use eligibility-filtered primary selection (Eq 3.24); "
+                        "Use eligibility-filtered primary selection (Eq 3.28); "
                         "false = plain round robin (Eq 3.9)",
                         BooleanValue(false),
                         MakeBooleanAccessor(&QChainNode::m_eligibility),
@@ -141,31 +141,31 @@ TypeId QChainNode::GetTypeId(void)
                         UintegerValue(50),
                         MakeUintegerAccessor(&QChainNode::m_eligW),
                         MakeUintegerChecker<uint32_t>(1))
-            .AddAttribute("EligTheta", "Fault-score threshold theta (Eq 3.27)",
+            .AddAttribute("EligTheta", "Fault-score threshold theta (Eq 3.31)",
                         DoubleValue(0.5),
                         MakeDoubleAccessor(&QChainNode::m_eligTheta),
                         MakeDoubleChecker<double>())
-            .AddAttribute("EligW1", "Weight w1 of invalid proposals I(v) (Eq 3.26)",
+            .AddAttribute("EligW1", "Weight w1 of invalid proposals I(v) (Eq 3.30)",
                         DoubleValue(1.0),
                         MakeDoubleAccessor(&QChainNode::m_eligW1),
                         MakeDoubleChecker<double>())
-            .AddAttribute("EligW2", "Weight w2 of conflicting votes C(v) (Eq 3.26)",
+            .AddAttribute("EligW2", "Weight w2 of conflicting votes C(v) (Eq 3.30)",
                         DoubleValue(3.0),
                         MakeDoubleAccessor(&QChainNode::m_eligW2),
                         MakeDoubleChecker<double>())
-            .AddAttribute("EligW3", "Weight w3 of missed proposals M(v) (Eq 3.26)",
+            .AddAttribute("EligW3", "Weight w3 of missed proposals M(v) (Eq 3.30)",
                         DoubleValue(1.0),
                         MakeDoubleAccessor(&QChainNode::m_eligW3),
                         MakeDoubleChecker<double>())
-            .AddAttribute("EligK", "Exclusion length K in rounds (Eq 3.24b)",
+            .AddAttribute("EligK", "Exclusion length K in rounds (Eq 3.26)",
                         UintegerValue(50),
                         MakeUintegerAccessor(&QChainNode::m_eligK),
                         MakeUintegerChecker<uint32_t>())
-            .AddAttribute("EligLmin", "Minimum success ratio Lmin (Eq 3.29)",
+            .AddAttribute("EligLmin", "Minimum success ratio Lmin (Eq 3.33)",
                         DoubleValue(0.6),
                         MakeDoubleAccessor(&QChainNode::m_eligLmin),
                         MakeDoubleChecker<double>(0.0, 1.0))
-            .AddAttribute("EligAlpha", "Proposal deadline factor alpha (Eq 3.25)",
+            .AddAttribute("EligAlpha", "Proposal deadline factor alpha (Eq 3.29)",
                         DoubleValue(0.5),
                         MakeDoubleAccessor(&QChainNode::m_eligAlpha),
                         MakeDoubleChecker<double>(0.0))
@@ -729,7 +729,7 @@ void QChainNode::SelectPrimary()
     }
     else
     {
-        // Equation 3.24. E holds the eligible ids in ascending order, so the
+        // Equation 3.28. E holds the eligible ids in ascending order, so the
         // position of node i in E equals k_i, the number of eligible nodes
         // with a smaller id. "The eligible node with k_i == r mod |E(r)|" is
         // therefore simply E[r mod |E(r)|]. When nobody is excluded E = N
@@ -806,7 +806,7 @@ void QChainNode::CloseRound()
     rec.round           = m_viewNumber;
     rec.primary         = m_primaryNode;   // known from the schedule
     rec.invalidProposal = m_curInvalid;
-    // M(v): no valid Pre-Prepare by T_deadline (Eq 3.25). An invalid proposal
+    // M(v): no valid Pre-Prepare by T_deadline (Eq 3.29). An invalid proposal
     // is already charged to I(v), so it is not charged again to M(v): each
     // fault is counted in exactly one category.
     rec.missedProposal  = !m_curInvalid && !m_curValidOnTime;
@@ -830,7 +830,7 @@ void QChainNode::CloseRound()
     while (m_history.size() > m_eligW)
         m_history.pop_front();
 
-    // Equation 3.27: flag v in round r if F(v) > theta.
+    // Equation 3.31: flag v in round r if F(v) > theta.
     // theta = 0.5 with w1 = 1: an invalid Falcon signature cannot come from an
     // honest node (an honest signer always produces a verifying signature), so
     // a single invalid proposal (F = 1 > 0.5) is sufficient evidence to flag.
@@ -892,7 +892,7 @@ void QChainNode::CloseRound()
     }
 }
 
-// Equation 3.26: F(v) = w1*I(v) + w2*C(v) + w3*M(v), counted over the window.
+// Equation 3.30: F(v) = w1*I(v) + w2*C(v) + w3*M(v), counted over the window.
 // I and M are charged to the round's scheduled primary; C to the voter.
 double QChainNode::FaultScore(uint32_t v) const
 {
@@ -907,7 +907,7 @@ double QChainNode::FaultScore(uint32_t v) const
     return m_eligW1 * I + m_eligW2 * C + m_eligW3 * M;
 }
 
-// Equation 3.29: L(v) = successful proposals / proposals as primary in the
+// Equation 3.33: L(v) = successful proposals / proposals as primary in the
 // window; L(v) = 1 if v has not been primary in the window.
 double QChainNode::SuccessRatio(uint32_t v) const
 {
@@ -929,7 +929,7 @@ void QChainNode::ComputeEligibleSet(uint64_t r)
 
     uint32_t totalNodes = m_peers.size() + 1;
 
-    // Equation 3.24b: eps_v(r) = 0 if v was flagged in [r-K, r-1] or
+    // Equation 3.26: eps_v(r) = 0 if v was flagged in [r-K, r-1] or
     // L(v) < Lmin. These are the candidates for exclusion.
     struct Cand { uint32_t id; double F; };
     std::vector<Cand> cand;
@@ -942,7 +942,7 @@ void QChainNode::ComputeEligibleSet(uint64_t r)
             cand.push_back({v, FaultScore(v)});
     }
 
-    // Equation 3.28 (revised): |N| - |E(r)| <= f, with f = floor((|N|-1)/3).
+    // Equation 3.32 (revised): |N| - |E(r)| <= f, with f = floor((|N|-1)/3).
     // At most f nodes are excluded, so E(r) always keeps at least one honest
     // node whenever at most f are Byzantine. The former extra condition
     // |E(r)| >= 3f+1 was dropped: with f = floor((|N|-1)/3) it left room for
@@ -1043,7 +1043,7 @@ void QChainNode::RecordVote(uint32_t phase, uint32_t sender, uint64_t view,
         if (s.size() >= fPlus1 &&
             Simulator::Now().GetSeconds() <=
                 m_roundStart + m_eligAlpha * m_roundInterval.GetSeconds())
-            m_curValidOnTime = true;    // valid proposal by T_deadline (Eq 3.25)
+            m_curValidOnTime = true;    // valid proposal by T_deadline (Eq 3.29)
     }
     else if (phase == MSG_COMMIT)
     {
@@ -1126,7 +1126,7 @@ void QChainNode::StartConsensusRound()
 
     m_viewNumber++;                       // Eq 3.8: r advances every round
     ComputeEligibleSet(m_viewNumber);     // E(r) from rounds <= r-1 only
-    SelectPrimary();                      // Eq 3.9 or Eq 3.24
+    SelectPrimary();                      // Eq 3.9 or Eq 3.28
     OpenRound();                          // t_start(r), reset observations
     CheckEligibleSetAgreement(m_viewNumber);
 
@@ -1458,10 +1458,10 @@ void QChainNode::FinalizeBlock(const Block& block)
     std::string serialized = finalBlock.Serialize();
     std::string compressed;
 
-    double compressionRatio = CompressBlock(serialized, compressed);  // Eq 3.34
+    double compressionRatio = CompressBlock(serialized, compressed);  // Eq 3.42
     double rawSize          = static_cast<double>(serialized.size()); // S_u
     double compressedSize   = static_cast<double>(compressed.size()); // S_c
-    double storageSaving    = (1.0 - compressionRatio) * 100.0;       // Eq 3.53
+    double storageSaving    = (1.0 - compressionRatio) * 100.0;       // Eq 3.61
     double transactionCount = finalBlock.transactions.size();
 
     // --- METRIC: Energy per block ---
@@ -1529,8 +1529,8 @@ void QChainNode::FinalizeBlock(const Block& block)
             << finalBlock.height             << ","
             << rawSize                       << ","   // S_u
             << compressedSize                << ","   // S_c
-            << compressionRatio              << ","   // CR (Eq 3.34)
-            << storageSaving                 << ","   // SS % (Eq 3.53)
+            << compressionRatio              << ","   // CR (Eq 3.42)
+            << storageSaving                 << ","   // SS % (Eq 3.61)
             << tps                           << ","
             << totalLatency                  << ","
             << finalityTime                  << ","
@@ -1803,7 +1803,7 @@ void QChainNode::ProcessMessage(uint32_t senderId, MessageType type,
             }
 
             // Valid Pre-Prepare: on time if it arrived by
-            // T_deadline(r) = t_start(r) + alpha * tau   (Eq 3.25).
+            // T_deadline(r) = t_start(r) + alpha * tau   (Eq 3.29).
             if (Simulator::Now().GetSeconds() <=
                 m_roundStart + m_eligAlpha * m_roundInterval.GetSeconds())
                 m_curValidOnTime = true;
@@ -1871,7 +1871,7 @@ void QChainNode::ProcessMessage(uint32_t senderId, MessageType type,
 }
 
 /* =========================================================
- * ZSTD BLOCK COMPRESSION  (Equation 3.34)
+ * ZSTD BLOCK COMPRESSION  (Equation 3.42)
  * Returns CR = S_c / S_u ; compressed bytes written to `compressed`.
  * ========================================================= */
 double QChainNode::CompressBlock(const std::string& serialized,

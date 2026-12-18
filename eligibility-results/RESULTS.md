@@ -5,14 +5,14 @@
 existing `byz_test` / `byz_clean` runs.
 
 Eligibility defaults are W=50, theta=0.5, w1=1, w2=3, w3=1, K=50, Lmin=0.6, alpha=0.5,
-with the revised Eq. 3.28 (at most f nodes excluded). Seeds are `--RngRun=1..10`.
+with the revised Eq. 3.32 (at most f nodes excluded). Seeds are `--RngRun=1..10`.
 
 **Reproduce.** `./ns3 build qchain-simulator`, then
 `scratch/qchain/run_eligibility.sh eligibility-results/runs 10`, then
 `python3 scratch/qchain/analyze_eligibility.py eligibility-results/runs 10`.
 
 **What changed since revision 1.** The simulator bugs are fixed: static ARP warm-up,
-the previousHash linkage check, and the scheduled-primary check. Eq. 3.28 is revised.
+the previousHash linkage check, and the scheduled-primary check. Eq. 3.32 is revised.
 Seeds go from 5 to 10, and there are two new attacker modes. Every revision-1 number
 is superseded. The old runs are kept in `eligibility-results/_debug/`.
 
@@ -114,7 +114,7 @@ Seed 1 alone (the seed the thesis used):
 | 9 | 0 | 0 | 0/0 | yes | yes |
 | 10 | 0 | 0 | 0/0 | yes | yes |
 
-Result: Eq. 3.24 reduces to Eq. 3.9 when nobody is flagged. For all ten seeds the
+Result: Eq. 3.28 reduces to Eq. 3.9 when nobody is flagged. For all ten seeds the
 per-round CSV (which includes the primary of every round) and the per-block CSV are
 byte-identical with eligibility on and off.
 

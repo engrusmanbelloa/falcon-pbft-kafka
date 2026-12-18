@@ -67,8 +67,8 @@ corresponding text has to be rewritten, not just re-numbered.
   so roughly half of the encoding is redundant. It is **not** evidence about real
   Falcon signatures, which are close to incompressible.
 
-### C. TPS (Eq. 3.48) is a per-block rate, not the system's throughput
-- **What Eq. 3.48 computes.** `tx / (finality + signing delay)` for each block, on
+### C. TPS (Eq. 3.56) is a per-block rate, not the system's throughput
+- **What Eq. 3.56 computes.** `tx / (finality + signing delay)` for each block, on
   each node. At 15 tx that is about 750 TPS.
 - **What the system commits.** 15 tx every 3 s round, which is **5 tx/s** (the
   topology table's "eff. tx/s" column).

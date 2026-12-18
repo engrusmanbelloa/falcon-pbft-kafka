@@ -36,12 +36,12 @@ P("- Every transaction carries a binary signature, Kafka padding included: Falco
 P("- Signatures are written as `#<len>:` + raw bytes, the same layout as `Block::Serialize`.")
 P("- Zstd is level 3 (python-zstandard); Snappy is python-snappy.")
 P("- Each value is the mean +/- sd over 10 seeds (3 seeds for the 10k-100k-transaction blocks, whose sd is below 0.04 pp).")
-P("- CR = S_c / S_u (Eq 3.34). Saving = 100 (1 - CR) (Eq 3.53).")
+P("- CR = S_c / S_u (Eq 3.42). Saving = 100 (1 - CR) (Eq 3.61).")
 P("- Script: `scratch/qchain/measure_compression_r4.py`. Raw data: `compression_measured.csv`.\n")
 P("## What PQ-DPoL's Figure 2 actually plots\n")
 P("I read the published figure (Kim et al., 2024, *Applied Sciences* 14(18):8394, Fig 2, image `applsci-14-08394-g002`):")
 P("- **x-axis:** \"Data Size (Transactions)\", ticks 20,000-100,000. The points are at 10,000, 20,000, ... 100,000 *transactions*.")
-P("- **y-axis:** \"Compression Ratio (%)\", rising from about 20.5 % to a peak of 42.12 % at 80,000. A *rising* \"ratio\" is what Eq 3.53 calls a saving.")
+P("- **y-axis:** \"Compression Ratio (%)\", rising from about 20.5 % to a peak of 42.12 % at 80,000. A *rising* \"ratio\" is what Eq 3.61 calls a saving.")
 P("- **Text:** \"The compression algorithm was tested with varying data sizes ranging from 10,000 to 100,000 transactions.\"")
 P("- **Bytes:** the paper never states the data size in bytes, or what a transaction contains.\n")
 P("**The axis is transactions, not bytes.** So:")
@@ -62,7 +62,7 @@ for x in range(10000, 100001, 10000):
     P(f"| {x:,} | " + " | ".join(c) + f" | {PQ[x]} (x = transactions) |")
 
 P("\n## Part 2: data size in transactions (PQ-DPoL's actual axis)\n")
-P("| Transactions | Falcon block (MB) | Falcon Zstd CR | Falcon Zstd saving % | Falcon Snappy saving % | ECDSA block (MB) | ECDSA Zstd CR | ECDSA Zstd saving % | ECDSA Snappy saving % | PQ-DPoL Fig 2 (%) | Eq 3.56 projection (%) |")
+P("| Transactions | Falcon block (MB) | Falcon Zstd CR | Falcon Zstd saving % | Falcon Snappy saving % | ECDSA block (MB) | ECDSA Zstd CR | ECDSA Zstd saving % | ECDSA Snappy saving % | PQ-DPoL Fig 2 (%) | Eq 3.64 projection (%) |")
 P("|---|---|---|---|---|---|---|---|---|---|---|")
 for x in range(10000, 100001, 10000):
     P(f"| {x:,} | {st.mean(g('falcon','txs',x,'raw_bytes'))/1e6:.1f} | {ms(g('falcon','txs',x,'zstd_cr'),'.4f')} | "
@@ -106,7 +106,7 @@ P("   - Above about 10 kB the saving is flat within 1.5 pp, in bytes and in tran
 P("   - It rises only for the very small blocks of the 3-19 tx sweep: below about 2 kB for ECDSA (3-20 %), and Falcon blocks of 3-5 tx are slightly *expanded* (CR > 1).")
 P("4. **The comparison with PQ-DPoL does not hold for blocks like ours.**")
 P("   - PQ-DPoL's 20.5-42.1 % (Snappy, on their own transaction data) cannot be reproduced on Falcon-signed blocks, where Snappy saves about 0 %.")
-P("   - The thesis's Eq 3.56 curve (23.7 % -> 52.7 %) is a fit to PQ-DPoL's points scaled by an lzbench factor. It does not describe these blocks in any encoding.")
+P("   - The thesis's Eq 3.64 curve (23.7 % -> 52.7 %) is a fit to PQ-DPoL's points scaled by an lzbench factor. It does not describe these blocks in any encoding.")
 P("5. **What the thesis can say.**")
 P("   - Measured Zstd level 3 on full-signature Falcon-512 blocks saves about 2-4 % of storage and replication bandwidth.")
 P("   - Compression does not offset Falcon's signature overhead: a compressed Falcon block is still about 6 times the size of an uncompressed ECDSA block holding the same transactions.")
